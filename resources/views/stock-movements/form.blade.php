@@ -71,7 +71,7 @@
                             <label class="form-label fw-semibold small text-primary">Dépôt Destination <span class="text-danger">*</span></label>
                             <select name="destination_warehouse_id" class="form-select border-primary" :required="type === 'transfert'">
                                 <option value="">— Sélectionner la destination —</option>
-                                @foreach($warehouses as $wh)
+                                @foreach($destinationWarehouses as $wh)
                                     <option value="{{ $wh->id }}" {{ old('destination_warehouse_id') == $wh->id ? 'selected' : '' }}>
                                         {{ $wh->name }} {{ $wh->project_id ? '(Chantier)' : '' }}
                                     </option>
@@ -108,6 +108,15 @@
                             <label class="form-label fw-semibold small">Quantité <span class="text-danger">*</span></label>
                             <input type="number" name="quantity" class="form-control" step="0.001" min="0.001"
                                    value="{{ old('quantity') }}" required>
+                            @error('quantity') <div class="text-danger small">{{ $message }}</div> @enderror
+                        </div>
+                        <div class="col-md-3" x-show="type === 'ajustement'" x-cloak>
+                            <label class="form-label fw-semibold small">Sens de l'ajustement <span class="text-danger">*</span></label>
+                            <select name="adjustment_direction" class="form-select" :required="type === 'ajustement'">
+                                <option value="plus" @selected(old('adjustment_direction') === 'plus')>+ Augmenter le stock</option>
+                                <option value="moins" @selected(old('adjustment_direction') === 'moins')>− Diminuer le stock</option>
+                            </select>
+                            <div class="form-text small">Correction d'inventaire (casse, perte, écart de comptage…).</div>
                         </div>
                         <div class="col-md-3">
                             <label class="form-label fw-semibold small">Prix unitaire (Ar)</label>

@@ -85,6 +85,7 @@ class ProjectController extends Controller
             'invoices'       => fn($q) => $q->latest()->take(5),
             'amendments'     => fn($q) => $q->latest()->take(10),
             'purchaseOrders' => fn($q) => $q->with('supplier')->latest()->take(10),
+            'supplyRequests' => fn($q) => $q->with('requester')->withCount('items')->latest()->take(10),
             'tasks'          => fn($q) => $q->with(['employees', 'quoteItem'])
                 ->withSum(['expenses as validated_expenses_total' => fn($q2) => $q2->where('status', 'validee')], 'total_amount')
                 ->orderBy('sort_order')->orderBy('id'),
@@ -103,7 +104,7 @@ class ProjectController extends Controller
                 $q->where('project_id', $project->id)
                   ->orWhereIn('warehouse_id', $warehouseIds);
             })
-            ->selectRaw('item_name, unit, SUM(CASE WHEN type="entree" THEN quantity WHEN type="sortie" THEN -quantity ELSE 0 END) as balance')
+            ->selectRaw('item_name, unit, SUM(' . \App\Models\StockMovement::BALANCE_SQL . ') as balance')
             ->groupBy('item_name', 'unit')
             ->having('balance', '>', 0)
             ->get();

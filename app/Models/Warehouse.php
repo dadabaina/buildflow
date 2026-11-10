@@ -32,6 +32,12 @@ class Warehouse extends Model
         return $this->hasMany(StockMovement::class);
     }
 
+    /** Magasiniers responsables de ce dépôt. */
+    public function storekeepers()
+    {
+        return $this->belongsToMany(User::class, 'warehouse_user')->withTimestamps();
+    }
+
     public function scopeActive($query)
     {
         return $query->where('is_active', true);

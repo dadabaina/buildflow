@@ -7,7 +7,7 @@
 
     <div class="d-flex justify-content-between align-items-center mb-4">
         <h3 class="fw-bold mb-0">Mouvement — {{ $movement->reference }}</h3>
-        <a href="{{ route('stock.index') }}" class="btn btn-outline-secondary btn-sm">
+        <a href="{{ route('stock-movements.index') }}" class="btn btn-outline-secondary btn-sm">
             <i class="bi bi-arrow-left me-1"></i>Retour
         </a>
     </div>

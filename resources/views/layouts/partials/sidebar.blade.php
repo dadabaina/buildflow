@@ -40,6 +40,7 @@
         $canSuppliers = $isAdmin || $user->can('suppliers.view');
         $canEmployees = $isAdmin || $user->can('employees.view');
         $canPurchaseOrders = $isAdmin || $user->can('purchase_orders.view');
+        $canSupplyRequests = $isAdmin || $user->can('supply_requests.view');
         $canMaterials = $isAdmin || $user->can('materials.view');
         $canDosage = $isAdmin || $user->can('dosage.view');
         $canExpenseTemplates = $isAdmin || $user->can('expense_templates.view');
@@ -59,7 +60,7 @@
 
         $showExploitation = $canProjects || $canTasks || $canAttendances || $canSalaryPayments || $canDocuments || $canSiteReports || $canReceptionReports;
         $showRapportsTerrain = $canSiteReports || $canReceptionReports;
-        $showLogistique = $canSuppliers || $canEmployees || $canPurchaseOrders || $canMaterials || $canDosage || $canExpenseTemplates || $canEquipments || $canWarehouses || $canStock;
+        $showLogistique = $canSuppliers || $canEmployees || $canPurchaseOrders || $canSupplyRequests || $canMaterials || $canDosage || $canExpenseTemplates || $canEquipments || $canWarehouses || $canStock;
         $showPartenaires = $canSuppliers || $canEmployees;
         $showBibliotheque = $canMaterials || $canDosage || $canExpenseTemplates;
         $showMaterielsStock = $canEquipments || $canWarehouses || $canStock;
@@ -187,6 +188,14 @@
                 </li>
                 @endif
             </ul>
+        </li>
+        @endif
+        @if($canSupplyRequests)
+        <li class="menu-item {{ request()->routeIs('supply-requests.*') ? 'active' : '' }}">
+            <a href="{{ route('supply-requests.index') }}" class="menu-link">
+                <i class="menu-icon icon-base bx bx-clipboard"></i>
+                <div>Demandes d'appro.</div>
+            </a>
         </li>
         @endif
         @if($canPurchaseOrders)

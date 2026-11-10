@@ -41,7 +41,7 @@ class StockMovementObserver
         $balance = DB::table('stock_movements')
             ->where('material_id', $material->id)
             ->where('company_id', $material->company_id)
-            ->selectRaw('SUM(CASE WHEN type="entree" THEN quantity WHEN type="sortie" THEN -quantity ELSE 0 END) as total')
+            ->selectRaw('SUM(' . StockMovement::BALANCE_SQL . ') as total')
             ->value('total') ?? 0;
 
         $material->update(['stock_quantity' => $balance]);

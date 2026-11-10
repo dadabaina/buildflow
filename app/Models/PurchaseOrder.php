@@ -12,7 +12,7 @@ class PurchaseOrder extends Model
     use HasFactory, SoftDeletes, BelongsToCompany;
 
     protected $fillable = [
-        'company_id', 'project_id', 'supplier_id', 'created_by',
+        'company_id', 'project_id', 'supplier_id', 'warehouse_id', 'supply_request_id', 'created_by',
         'reference', 'order_date', 'delivery_date', 'status',
         'total_ht', 'tva_rate', 'total_ttc',
         'delivery_conditions', 'notes',
@@ -26,10 +26,16 @@ class PurchaseOrder extends Model
         'total_ttc'     => 'decimal:2',
     ];
 
+    /**
+     * Transitions manuelles. Les passages à « partiellement livré » et « livré »
+     * se font par les réceptions (voir refreshDeliveryStatus) ; la seule
+     * exception est la clôture d'un BC partiellement livré dont le reliquat
+     * ne sera jamais livré.
+     */
     public static array $statusTransitions = [
         'brouillon'           => ['valide', 'annule'],
-        'valide'              => ['partiellement_livre', 'livre', 'annule'],
-        'partiellement_livre' => ['livre', 'annule'],
+        'valide'              => ['annule'],
+        'partiellement_livre' => ['livre'],
         'livre'               => [],
         'annule'              => [],
     ];
@@ -54,6 +60,10 @@ class PurchaseOrder extends Model
     public function supplier()   { return $this->belongsTo(Supplier::class); }
     public function createdBy()  { return $this->belongsTo(User::class, 'created_by'); }
     public function items()      { return $this->hasMany(PurchaseOrderItem::class)->orderBy('sort_order'); }
+    public function warehouse()  { return $this->belongsTo(Warehouse::class); }
+    public function receptions() { return $this->hasMany(PurchaseReception::class)->latest('reception_date')->latest('id'); }
+    public function expenses()   { return $this->hasMany(Expense::class); }
+    public function supplyRequest() { return $this->belongsTo(SupplyRequest::class); }
 
     /* ── Helpers ────────────────────────────────────────────── */
 
@@ -69,6 +79,37 @@ class PurchaseOrder extends Model
     public function canTransitionTo(string $newStatus): bool
     {
         return in_array($newStatus, self::$statusTransitions[$this->status] ?? []);
+    }
+
+    /** Une réception est possible sur un BC validé ou partiellement livré. */
+    public function canReceive(): bool
+    {
+        return in_array($this->status, ['valide', 'partiellement_livre'], true);
+    }
+
+    /** Modifiable tant qu'aucune marchandise n'a été reçue. */
+    public function isEditable(): bool
+    {
+        return in_array($this->status, ['brouillon', 'valide'], true) && ! $this->receptions()->exists();
+    }
+
+    /** Lignes reçues mais pas encore converties en dépense. */
+    public function hasPendingExpense(): bool
+    {
+        return $this->items->contains(fn (PurchaseOrderItem $i) => $i->pendingExpenseQuantity() > 0);
+    }
+
+    /** Recalcule le statut de livraison à partir des quantités reçues. */
+    public function refreshDeliveryStatus(): void
+    {
+        $items = $this->items()->get();
+        $anyReceived = $items->contains(fn ($i) => (float) $i->received_quantity > 0);
+        $allReceived = $items->isNotEmpty() && $items->every(fn ($i) => $i->remainingQuantity() <= 0);
+
+        $status = $allReceived ? 'livre' : ($anyReceived ? 'partiellement_livre' : $this->status);
+        if ($status !== $this->status) {
+            $this->update(['status' => $status]);
+        }
     }
 
     public function getStatusLibelleAttribute(): string

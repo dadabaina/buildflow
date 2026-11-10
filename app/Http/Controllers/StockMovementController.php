@@ -7,14 +7,16 @@ use App\Models\StockMovement;
 use App\Models\Warehouse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Validation\Rule;
 use Maatwebsite\Excel\Facades\Excel;
 
 class StockMovementController extends Controller
 {
     public function index(Request $request)
     {
+        $this->authorize('stock.view');
         $company = currentCompany();
-        $query   = $company->stockMovements()
+        $query   = $this->scopeToWarehouses($company->stockMovements())
                            ->with(['warehouse', 'material', 'project', 'author'])
                            ->latest('movement_date');
 
@@ -29,24 +31,25 @@ class StockMovementController extends Controller
         }
 
         $movements  = $query->paginate(30)->withQueryString();
-        $warehouses = $company->warehouses()->active()->get();
+        $warehouses = $this->scopeToWarehouses($company->warehouses()->active(), 'warehouses.id')->get();
 
         return view('stock-movements.index', compact('movements', 'warehouses'));
     }
 
     public function dashboard()
     {
+        $this->authorize('stock.view');
         $company    = currentCompany();
-        $warehouses = $company->warehouses()->active()->get();
-        $recent     = $company->stockMovements()
+        $warehouses = $this->scopeToWarehouses($company->warehouses()->active(), 'warehouses.id')->get();
+        $recent     = $this->scopeToWarehouses($company->stockMovements())
                               ->with(['warehouse', 'material'])
                               ->latest('movement_date')
                               ->take(10)
                               ->get();
 
         // Stock actuel par entrepôt et article
-        $stockByItem = $company->stockMovements()
-            ->selectRaw('warehouse_id, item_name, unit, SUM(CASE WHEN type="entree" THEN quantity WHEN type="sortie" THEN -quantity ELSE 0 END) as balance')
+        $stockByItem = $this->scopeToWarehouses($company->stockMovements())
+            ->selectRaw('warehouse_id, item_name, unit, SUM(' . StockMovement::BALANCE_SQL . ') as balance')
             ->groupBy('warehouse_id', 'item_name', 'unit')
             ->having('balance', '!=', 0)
             ->with('warehouse.project')
@@ -58,29 +61,43 @@ class StockMovementController extends Controller
 
     public function create()
     {
+        $this->authorize('stock.create');
         $company    = currentCompany();
-        $warehouses = $company->warehouses()->active()->get();
+        // Source : limitée aux dépôts du magasinier. Destination d'un transfert : tout dépôt actif de la société.
+        $warehouses            = $this->scopeToWarehouses($company->warehouses()->active(), 'warehouses.id')->get();
+        $destinationWarehouses = $company->warehouses()->active()->get();
         $materials  = $company->materials()->orderBy('name')->get();
         $projects   = $company->projects()->active()->orderBy('name')->get();
-        return view('stock-movements.form', compact('warehouses', 'materials', 'projects'));
+        return view('stock-movements.form', compact('warehouses', 'destinationWarehouses', 'materials', 'projects'));
     }
 
     public function store(Request $request)
     {
+        $this->authorize('stock.create');
+        $companyId = currentCompany()->id;
         $validated = $request->validate([
-            'warehouse_id'             => 'required|exists:warehouses,id',
-            'destination_warehouse_id' => 'nullable|required_if:type,transfert|exists:warehouses,id',
-            'material_id'              => 'nullable|exists:materials,id',
-            'project_id'               => 'nullable|exists:projects,id',
+            'warehouse_id'             => ['required', Rule::exists('warehouses', 'id')->where('company_id', $companyId)],
+            'destination_warehouse_id' => ['nullable', 'required_if:type,transfert', 'different:warehouse_id', Rule::exists('warehouses', 'id')->where('company_id', $companyId)],
+            'material_id'              => ['nullable', Rule::exists('materials', 'id')->where('company_id', $companyId)],
+            'project_id'               => ['nullable', Rule::exists('projects', 'id')->where('company_id', $companyId)],
             'item_name'                => 'required|string|max:200',
             'unit'                     => 'required|string|max:30',
             'type'                     => 'required|in:entree,sortie,transfert,ajustement',
             'quantity'                 => 'required|numeric|min:0.001',
+            'adjustment_direction'     => 'nullable|required_if:type,ajustement|in:plus,moins',
             'unit_cost'                => 'nullable|numeric|min:0',
             'reference'                => 'nullable|string|max:80',
             'notes'                    => 'nullable|string',
             'movement_date'            => 'required|date',
         ]);
+
+        $this->authorizeWarehouseScope((int) $validated['warehouse_id']);
+
+        // Ajustement : la quantité est stockée signée (voir StockMovement::BALANCE_SQL).
+        if ($validated['type'] === 'ajustement' && ($validated['adjustment_direction'] ?? 'plus') === 'moins') {
+            $validated['quantity'] = -1 * abs((float) $validated['quantity']);
+        }
+        unset($validated['adjustment_direction']);
 
         $company = currentCompany();
 
@@ -125,23 +142,27 @@ class StockMovementController extends Controller
 
     public function show(StockMovement $stockMovement)
     {
+        $this->authorize('stock.view');
         abort_if($stockMovement->company_id !== currentCompany()->id, 403);
+        $this->authorizeWarehouseScope($stockMovement->warehouse_id);
         $stockMovement->load(['warehouse', 'material', 'project', 'author']);
-        return view('stock-movements.show', compact('stockMovement'));
+        return view('stock-movements.show', ['movement' => $stockMovement]);
     }
 
     public function destroy(StockMovement $stockMovement)
     {
+        $this->authorize('stock.delete');
         abort_if($stockMovement->company_id !== currentCompany()->id, 403);
+        $this->authorizeWarehouseScope($stockMovement->warehouse_id);
         $stockMovement->delete();
         return redirect()->route('stock-movements.index')->with('success', 'Mouvement supprimé.');
     }
 
     public function export(Request $request)
     {
-        // Basic CSV export
+        $this->authorize('stock.view');
         $company   = currentCompany();
-        $movements = $company->stockMovements()
+        $movements = $this->scopeToWarehouses($company->stockMovements())
                              ->with(['warehouse', 'material'])
                              ->latest('movement_date')
                              ->get();

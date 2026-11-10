@@ -30,7 +30,14 @@
                             </div>
                         </div>
                         <div class="d-flex gap-2">
-                            @if(in_array($purchaseOrder->status, ['brouillon', 'valide']))
+                            @if($purchaseOrder->canReceive())
+                                @can('purchase_orders.receive')
+                                <a href="{{ route('purchase-orders.receive', $purchaseOrder) }}" class="btn btn-success" id="tour-po-receive">
+                                    <i class="bx bx-package me-1"></i>Réceptionner
+                                </a>
+                                @endcan
+                            @endif
+                            @if($purchaseOrder->isEditable())
                                 @can('purchase_orders.edit')
                                 <a href="{{ route('purchase-orders.edit', $purchaseOrder) }}" class="btn btn-primary">
                                     <i class="bx bx-edit-alt me-1"></i>Modifier
@@ -111,6 +118,7 @@
                                 <tr>
                                     <th class="ps-4 py-3 border-0">Description</th>
                                     <th class="py-3 border-0 text-end">Qté</th>
+                                    <th class="py-3 border-0 text-end">Reçu</th>
                                     <th class="py-3 border-0">Unité</th>
                                     <th class="py-3 border-0 text-end">P.U HT</th>
                                     <th class="pe-4 py-3 border-0 text-end">Total HT</th>
@@ -121,8 +129,17 @@
                                     <tr>
                                         <td class="ps-4">
                                             <span class="fw-medium text-dark">{{ $item->description }}</span>
+                                            @if($item->material)
+                                                <span class="badge bg-label-info badge-sm ms-1" title="Entre en stock à la réception"><i class="bx bx-package"></i> {{ $item->material->name }}</span>
+                                            @endif
                                         </td>
                                         <td class="text-end fw-bold">{{ number_format($item->quantity, 2, ',', ' ') }}</td>
+                                        <td class="text-end">
+                                            @php $full = $item->remainingQuantity() <= 0; @endphp
+                                            <span class="fw-bold {{ $full ? 'text-success' : ((float) $item->received_quantity > 0 ? 'text-warning' : 'text-muted') }}">
+                                                {{ number_format($item->received_quantity, 2, ',', ' ') }}
+                                            </span>
+                                        </td>
                                         <td><span class="badge bg-label-secondary badge-sm">{{ $item->unit ?? '-' }}</span></td>
                                         <td class="text-end text-muted text-amount">{{ number_format($item->unit_price, 0, ',', ' ') }}</td>
                                         <td class="pe-4 text-end fw-bold text-dark text-amount">{{ number_format($item->total, 0, ',', ' ') }} <small class="text-muted">Ar</small></td>
@@ -152,6 +169,48 @@
                     </div>
                 </div>
             </div>
+
+            <!-- Receptions -->
+            @if($purchaseOrder->receptions->isNotEmpty())
+            <div class="card border-0 shadow-sm mb-4">
+                <div class="card-header border-bottom bg-transparent py-3">
+                    <h6 class="mb-0 fw-bold"><i class="bx bx-package me-2"></i>Réceptions</h6>
+                </div>
+                <div class="card-body p-0">
+                    <div class="table-responsive">
+                        <table class="table table-sm align-middle mb-0">
+                            <thead class="bg-light">
+                                <tr>
+                                    <th class="ps-4">Date</th>
+                                    <th>BL fournisseur</th>
+                                    <th>Dépôt</th>
+                                    <th>Lignes</th>
+                                    <th class="pe-4">Réceptionné par</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                @foreach($purchaseOrder->receptions as $rec)
+                                <tr>
+                                    <td class="ps-4">{{ $rec->reception_date->format('d/m/Y') }}</td>
+                                    <td>{{ $rec->delivery_note_ref ?? '—' }}</td>
+                                    <td>{{ $rec->warehouse->name ?? '—' }}</td>
+                                    <td class="small">
+                                        @foreach($rec->items as $ri)
+                                            @php $poItem = $purchaseOrder->items->firstWhere('id', $ri->purchase_order_item_id); @endphp
+                                            <div>{{ number_format($ri->quantity, 2, ',', ' ') }} {{ $poItem->unit ?? '' }} — {{ $poItem->description ?? '?' }}
+                                                @if($ri->stock_movement_id)<i class="bx bx-package text-success" title="Entrée en stock"></i>@endif
+                                            </div>
+                                        @endforeach
+                                    </td>
+                                    <td class="pe-4 small">{{ $rec->receiver->name ?? '—' }}</td>
+                                </tr>
+                                @endforeach
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+            @endif
 
             <!-- Notes & Conditions -->
             <div class="row g-4">
@@ -209,6 +268,30 @@
                                 <span class="fw-medium text-dark">{{ $purchaseOrder->delivery_date ? $purchaseOrder->delivery_date->format('d/m/Y') : 'Non définie' }}</span>
                             </div>
                         </li>
+                        <li class="d-flex align-items-center mb-3">
+                            <div class="avatar avatar-sm bg-label-success rounded me-3 d-flex align-items-center justify-content-center">
+                                <i class="bx bx-store-alt fs-5"></i>
+                            </div>
+                            <div class="d-flex flex-column">
+                                <small class="text-muted">Dépôt de livraison</small>
+                                <span class="fw-medium text-dark">{{ $purchaseOrder->warehouse->name ?? 'Non défini' }}</span>
+                            </div>
+                        </li>
+                        @if($purchaseOrder->supplyRequest)
+                        <li class="d-flex align-items-center mb-3">
+                            <div class="avatar avatar-sm bg-label-warning rounded me-3 d-flex align-items-center justify-content-center">
+                                <i class="bx bx-clipboard fs-5"></i>
+                            </div>
+                            <div class="d-flex flex-column">
+                                <small class="text-muted">Demande d'approvisionnement</small>
+                                @can('supply_requests.view')
+                                <a href="{{ route('supply-requests.show', $purchaseOrder->supplyRequest) }}" class="fw-medium">{{ $purchaseOrder->supplyRequest->reference }}</a>
+                                @else
+                                <span class="fw-medium text-dark">{{ $purchaseOrder->supplyRequest->reference }}</span>
+                                @endcan
+                            </div>
+                        </li>
+                        @endif
                         <li class="d-flex align-items-center mb-3 border-top pt-3">
                             <div class="avatar avatar-sm bg-label-secondary rounded me-3 d-flex align-items-center justify-content-center">
                                 <i class="bx bx-user fs-5"></i>
@@ -223,7 +306,12 @@
             </div>
 
             <!-- Status Actions -->
-            @php $transitions = \App\Models\PurchaseOrder::$statusTransitions[$purchaseOrder->status] ?? []; @endphp
+            @php
+                $transitions = collect(\App\Models\PurchaseOrder::$statusTransitions[$purchaseOrder->status] ?? [])
+                    ->filter(fn ($s) => auth()->user()->can($s === 'valide' ? 'purchase_orders.validate' : 'purchase_orders.edit'))
+                    ->filter(fn ($s) => $s !== 'annule' || $purchaseOrder->receptions->isEmpty())
+                    ->values()->all();
+            @endphp
             @if(count($transitions))
                 <div class="card border-0 shadow-sm mb-4">
                     <div class="card-header border-bottom bg-transparent py-3">
@@ -235,13 +323,12 @@
                                 @csrf @method('PATCH')
                                 <input type="hidden" name="status" value="{{ $s }}">
                                 <button class="btn btn-outline-primary w-100 text-start d-flex justify-content-between align-items-center">
-                                    <span>Marquer comme <strong>{{ match($s) {
-                                        'envoye' => 'Envoyé',
-                                        'partiellement_livre' => 'Partiellement livré',
-                                        'livre' => 'Livré',
-                                        'annule' => 'Annulé',
-                                        default => $s
-                                    } }}</strong></span>
+                                    <span>{!! match($s) {
+                                        'valide' => 'Valider la commande',
+                                        'livre'  => 'Clôturer <small class="text-muted">(reliquat non livré)</small>',
+                                        'annule' => 'Annuler la commande',
+                                        default  => e($s),
+                                    } !!}</span>
                                     <i class="bx bx-chevron-right"></i>
                                 </button>
                             </form>
@@ -251,12 +338,18 @@
             @endif
 
             <!-- Conversion to Expense -->
-            @if(in_array($purchaseOrder->status, ['livre', 'partiellement_livre']))
+            @if(in_array($purchaseOrder->status, ['livre', 'partiellement_livre']) && $purchaseOrder->expenses->isNotEmpty())
+                <div class="alert alert-success small mb-4">
+                    <i class="bx bx-check-circle me-1"></i>{{ $purchaseOrder->expenses->count() }} dépense(s) déjà créée(s) depuis ce BC
+                    ({{ number_format($purchaseOrder->expenses->sum('total_amount'), 0, ',', ' ') }} Ar HT).
+                </div>
+            @endif
+            @if(in_array($purchaseOrder->status, ['livre', 'partiellement_livre']) && $purchaseOrder->hasPendingExpense() && auth()->user()->can('expenses.create'))
                 <div class="card border-0 shadow-sm mb-4 bg-label-success" id="tour-po-convert">
                     <div class="card-body p-4 text-center">
                         <i class="bx bx-repost fs-1 mb-2"></i>
                         <h6 class="fw-bold mb-2">Facturation Fournisseur</h6>
-                        <p class="small mb-3">Convertissez les lignes de ce bon de commande en dépenses réelles pour votre comptabilité de chantier.</p>
+                        <p class="small mb-3">Convertissez les quantités <strong>reçues</strong> (pas encore converties) en dépenses réelles du chantier.</p>
                         <form method="POST" action="{{ route('purchase-orders.convert-expense', $purchaseOrder) }}"
                               onsubmit="return confirm('Convertir ce BC en dépenses ?')">
                             @csrf
@@ -269,6 +362,7 @@
             @endif
 
             <!-- Danger Zone -->
+            @if($purchaseOrder->receptions->isEmpty())
             @can('purchase_orders.delete')
             <div class="card border-0 shadow-sm bg-danger bg-opacity-10 border-danger border-opacity-10">
                 <div class="card-body p-4 text-center">
@@ -283,6 +377,7 @@
                 </div>
             </div>
             @endcan
+            @endif
         </div>
     </div>
 

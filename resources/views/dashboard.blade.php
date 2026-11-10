@@ -30,7 +30,7 @@
     </div>
 
     <!-- Real-time Alerts Row -->
-    @if($allStockAlerts->count() > 0 || $overdueInvoicesCount > 0)
+    @if($allStockAlerts->count() > 0 || $overdueInvoicesCount > 0 || $procurement['toApprove'] > 0 || $procurement['lateDelivery'] > 0)
     <div class="row mb-4">
         <div class="col-12">
             <div class="d-flex flex-wrap gap-3">
@@ -48,7 +48,26 @@
                     <i class="bx bx-package fs-4 me-2"></i>
                     <div>
                         <span class="fw-bold">{{ $allStockAlerts->count() }} alertes stock</span> sur vos chantiers.
-                        <a href="{{ route('warehouse.index') }}" class="ms-2 text-warning text-decoration-underline small">Voir</a>
+                        <a href="{{ route('stock.dashboard') }}" class="ms-2 text-warning text-decoration-underline small">Voir</a>
+                    </div>
+                </div>
+                @endif
+                @if($procurement['toApprove'] > 0)
+                <div class="alert alert-info border-0 shadow-sm mb-0 flex-grow-1 d-flex align-items-center py-2 px-3">
+                    <i class="bx bx-clipboard fs-4 me-2"></i>
+                    <div>
+                        <span class="fw-bold">{{ $procurement['toApprove'] }} demande(s) d'appro.</span> à approuver.
+                        <a href="{{ route('supply-requests.index', ['status' => 'soumise']) }}" class="ms-2 text-info text-decoration-underline small">Voir</a>
+                    </div>
+                </div>
+                @endif
+                @if($procurement['lateDelivery'] > 0)
+                <div class="alert alert-danger border-0 shadow-sm mb-0 flex-grow-1 d-flex align-items-center py-2 px-3">
+                    <i class="bx bx-time-five fs-4 me-2"></i>
+                    <div>
+                        <span class="fw-bold">{{ $procurement['lateDelivery'] }} livraison(s) en retard</span>
+                        sur {{ $procurement['awaitingDelivery'] }} BC en attente de livraison.
+                        <a href="{{ route('purchase-orders.index', ['status' => 'valide']) }}" class="ms-2 text-danger text-decoration-underline small">Voir</a>
                     </div>
                 </div>
                 @endif

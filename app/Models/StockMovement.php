@@ -9,6 +9,14 @@ class StockMovement extends Model
 {
     use BelongsToCompany;
 
+    /**
+     * Contribution signée d'un mouvement au solde de stock. Les entrées ajoutent,
+     * les sorties retirent, les ajustements sont stockés avec leur signe
+     * (positif = correction à la hausse, négatif = à la baisse). Un transfert
+     * est toujours enregistré comme une sortie + une entrée.
+     */
+    public const BALANCE_SQL = 'CASE WHEN type="entree" THEN quantity WHEN type="sortie" THEN -quantity WHEN type="ajustement" THEN quantity ELSE 0 END';
+
     protected $fillable = [
         'company_id', 'warehouse_id', 'material_id', 'project_id', 'created_by',
         'item_name', 'unit', 'type', 'quantity', 'unit_cost',

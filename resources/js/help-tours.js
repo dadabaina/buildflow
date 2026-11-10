@@ -45,8 +45,14 @@ const tours = {
         { element: '#tour-po-table', popover: { title: 'Liste des BCs', description: "Suis le statut de chaque commande : brouillon, validé, partiellement livré ou livré." } },
     ],
     'purchase-orders.show': [
-        { element: '#tour-po-status', popover: { title: 'Statut du BC', description: "Fais avancer le statut au fur et à mesure : validé quand tu confirmes la commande, livré quand la marchandise arrive." } },
-        { element: '#tour-po-convert', popover: { title: 'Convertir en dépense', description: "Une fois le BC livré, clique ici pour transformer chaque ligne en dépense réelle du chantier. Sans cette étape, le coût n'apparaît nulle part !" } },
+        { element: '#tour-po-status', popover: { title: 'Statut du BC', description: "Valide le BC quand tu confirmes la commande. Les statuts « partiellement livré » et « livré » se mettent à jour tout seuls à chaque réception." } },
+        { element: '#tour-po-receive', popover: { title: 'Réceptionner', description: "À l'arrivée de la marchandise, saisis les quantités reçues : les matériaux entrent automatiquement en stock dans le dépôt choisi." } },
+        { element: '#tour-po-convert', popover: { title: 'Convertir en dépense', description: "Transforme les quantités reçues en dépenses réelles du chantier. Tu peux le refaire après chaque livraison partielle, sans doublon." } },
+    ],
+
+    'supply-requests.index': [
+        { element: '#tour-sr-new', popover: { title: "Demander du matériel", description: "Le chef de chantier ou le magasinier exprime un besoin : articles, quantités, date souhaitée." } },
+        { element: '#tour-sr-table', popover: { title: 'Suivi des demandes', description: "Soumise → approuvée par un responsable → commandée (bon de commande créé) → livrée." } },
     ],
 
     'invoices.index': [

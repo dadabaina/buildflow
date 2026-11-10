@@ -72,16 +72,41 @@
 
                             <div class="col-12" x-show="role === 'chef_chantier'" x-cloak>
                                 <label class="form-label">Chantiers gérés</label>
-                                <select name="project_ids[]" class="form-select @error('project_ids') is-invalid @enderror" multiple size="6">
-                                    @foreach($projects as $project)
-                                    <option value="{{ $project->id }}"
-                                        {{ in_array($project->id, old('project_ids', $managedProjectIds ?? [])) ? 'selected' : '' }}>
-                                        {{ $project->name }}
-                                    </option>
-                                    @endforeach
-                                </select>
-                                <small class="text-muted">Le chef de chantier ne verra et ne pourra gérer (pointage, tâches, dépenses, fiche chantier) que les chantiers sélectionnés ici.</small>
-                                @error('project_ids') <div class="invalid-feedback">{{ $message }}</div> @enderror
+                                <div class="border rounded p-2 @error('project_ids') border-danger @enderror" style="max-height: 220px; overflow-y: auto;">
+                                    @forelse($projects as $project)
+                                    <div class="form-check">
+                                        <input type="checkbox" name="project_ids[]" value="{{ $project->id }}"
+                                               id="project_{{ $project->id }}" class="form-check-input"
+                                               {{ in_array($project->id, old('project_ids', $managedProjectIds ?? [])) ? 'checked' : '' }}>
+                                        <label for="project_{{ $project->id }}" class="form-check-label">{{ $project->name }}</label>
+                                    </div>
+                                    @empty
+                                    <div class="text-muted small">Aucun chantier configuré. Créez d'abord un chantier.</div>
+                                    @endforelse
+                                </div>
+                                <small class="text-muted">Le chef de chantier ne verra et ne pourra gérer (pointage, tâches, dépenses, fiche chantier) que les chantiers cochés ici.</small>
+                                @error('project_ids') <div class="invalid-feedback d-block">{{ $message }}</div> @enderror
+                            </div>
+
+                            <div class="col-12" x-show="role === 'magasinier'" x-cloak>
+                                <label class="form-label">Dépôts gérés</label>
+                                <div class="border rounded p-2 @error('warehouse_ids') border-danger @enderror" style="max-height: 220px; overflow-y: auto;">
+                                    @forelse($warehouses as $warehouse)
+                                    <div class="form-check">
+                                        <input type="checkbox" name="warehouse_ids[]" value="{{ $warehouse->id }}"
+                                               id="warehouse_{{ $warehouse->id }}" class="form-check-input"
+                                               {{ in_array($warehouse->id, old('warehouse_ids', $managedWarehouseIds ?? [])) ? 'checked' : '' }}>
+                                        <label for="warehouse_{{ $warehouse->id }}" class="form-check-label">
+                                            {{ $warehouse->name }}
+                                            @unless($warehouse->is_active)<span class="badge bg-secondary ms-1">Inactif</span>@endunless
+                                        </label>
+                                    </div>
+                                    @empty
+                                    <div class="text-muted small">Aucun dépôt configuré. Créez d'abord un dépôt dans « Dépôts / Magasins ».</div>
+                                    @endforelse
+                                </div>
+                                <small class="text-muted">Le magasinier ne verra et ne pourra mouvementer que le stock des dépôts cochés ici.</small>
+                                @error('warehouse_ids') <div class="invalid-feedback d-block">{{ $message }}</div> @enderror
                             </div>
                         </div>
 

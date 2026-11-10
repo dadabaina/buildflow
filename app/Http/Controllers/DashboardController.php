@@ -78,6 +78,15 @@ class DashboardController extends Controller
             $allStockAlerts = $allStockAlerts->merge($project->getLowStockMaterials());
         }
 
+        // Approvisionnement : demandes à approuver, BC en attente de livraison / en retard
+        $procurement = [
+            'toApprove'       => auth()->user()->can('supply_requests.approve')
+                ? \App\Models\SupplyRequest::where('status', 'soumise')->count() : 0,
+            'awaitingDelivery' => \App\Models\PurchaseOrder::whereIn('status', ['valide', 'partiellement_livre'])->count(),
+            'lateDelivery'     => \App\Models\PurchaseOrder::whereIn('status', ['valide', 'partiellement_livre'])
+                ->whereNotNull('delivery_date')->whereDate('delivery_date', '<', today())->count(),
+        ];
+
         // 5 projets récents
         $recentProjects = $company->projects()->with('client')
             ->latest()
@@ -110,7 +119,8 @@ class DashboardController extends Controller
             'activeProjectsCount',
             'cashFlow',
             'activeProjectsHealth',
-            'allStockAlerts'
+            'allStockAlerts',
+            'procurement'
         ));
     }
 

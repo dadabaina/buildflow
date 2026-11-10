@@ -33,6 +33,9 @@ class RolesAndPermissionsSeeder extends Seeder
             'payments.view', 'payments.create', 'payments.delete',
             // Bons de commande
             'purchase_orders.view', 'purchase_orders.create', 'purchase_orders.edit', 'purchase_orders.delete',
+            'purchase_orders.validate', 'purchase_orders.receive',
+            // Demandes d'approvisionnement
+            'supply_requests.view', 'supply_requests.create', 'supply_requests.approve', 'supply_requests.delete',
             // Tâches
             'tasks.view', 'tasks.create', 'tasks.edit', 'tasks.delete',
             // Pointage
@@ -95,6 +98,8 @@ class RolesAndPermissionsSeeder extends Seeder
             'invoices.view', 'invoices.create', 'invoices.edit', 'invoices.send',
             'payments.view', 'payments.create',
             'purchase_orders.view', 'purchase_orders.create', 'purchase_orders.edit',
+            'purchase_orders.validate', 'purchase_orders.receive',
+            'supply_requests.view', 'supply_requests.create', 'supply_requests.approve',
             'tasks.view', 'tasks.create', 'tasks.edit',
             'attendances.view', 'attendances.create', 'attendances.edit',
             'salary_payments.view', 'salary_payments.create', 'salary_payments.delete',
@@ -143,6 +148,17 @@ class RolesAndPermissionsSeeder extends Seeder
             'attendances.view', 'attendances.create',
             'salary_payments.view',
             'documents.view', 'documents.create',
+            'supply_requests.view', 'supply_requests.create',
+        ]);
+
+        // Magasinier : gère le stock du/des dépôt(s) qui lui sont assignés (voir App\Http\Controllers\Controller::authorizeWarehouseScope)
+        $storekeeper = Role::firstOrCreate(['name' => 'magasinier', 'guard_name' => 'web']);
+        $storekeeper->syncPermissions([
+            'warehouses.view',
+            'stock.view', 'stock.create',
+            'materials.view',
+            'purchase_orders.view', 'purchase_orders.receive',
+            'supply_requests.view', 'supply_requests.create',
         ]);
     }
 }

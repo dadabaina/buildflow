@@ -56,6 +56,17 @@ class User extends Authenticatable implements MustVerifyEmail
         return $this->managedProjects()->where('projects.id', $projectId)->exists();
     }
 
+    /** Dépôts dont l'utilisateur est magasinier (table warehouse_user). */
+    public function managedWarehouses()
+    {
+        return $this->belongsToMany(Warehouse::class, 'warehouse_user')->withTimestamps();
+    }
+
+    public function managesWarehouse(int $warehouseId): bool
+    {
+        return $this->managedWarehouses()->where('warehouses.id', $warehouseId)->exists();
+    }
+
     public function getFullNameAttribute(): string
     {
         return $this->name;

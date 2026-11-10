@@ -33,7 +33,7 @@
                     <select name="status" class="form-select form-select-sm">
                         <option value="">Tous statuts</option>
                         <option value="brouillon" @selected(request('status')=='brouillon')>Brouillon</option>
-                        <option value="envoye" @selected(request('status')=='envoye')>Envoyé</option>
+                        <option value="valide" @selected(request('status')=='valide')>Validé</option>
                         <option value="partiellement_livre" @selected(request('status')=='partiellement_livre')>Partiellement livré</option>
                         <option value="livre" @selected(request('status')=='livre')>Livré</option>
                         <option value="annule" @selected(request('status')=='annule')>Annulé</option>
@@ -71,7 +71,11 @@
                                 <td>{{ $po->project->name ?? '-' }}</td>
                                 <td>{{ $po->supplier->name ?? '-' }}</td>
                                 <td>{{ $po->order_date->format('d/m/Y') }}</td>
-                                <td>{{ $po->delivery_date ? $po->delivery_date->format('d/m/Y') : '-' }}</td>
+                                @php $late = $po->delivery_date && $po->delivery_date->isPast() && in_array($po->status, ['valide', 'partiellement_livre']); @endphp
+                                <td class="{{ $late ? 'text-danger fw-bold' : '' }}" @if($late) title="Livraison en retard" @endif>
+                                    {{ $po->delivery_date ? $po->delivery_date->format('d/m/Y') : '-' }}
+                                    @if($late)<i class="bi bi-exclamation-triangle-fill"></i>@endif
+                                </td>
                                 <td class="text-end">{{ number_format($po->total_ttc, 2, ',', ' ') }} Ar</td>
                                 <td><span class="badge {{ $po->status_badge_class }}">{{ $po->status_libelle }}</span></td>
                                 <td class="text-end">
@@ -79,12 +83,22 @@
                                         <a href="{{ route('purchase-orders.show', $po) }}" class="btn-action-view" title="Voir">
                                             <i class="bi bi-eye"></i>
                                         </a>
-                                        @if(in_array($po->status, ['brouillon','envoye']))
+                                        @if(in_array($po->status, ['valide','partiellement_livre']))
+                                            @can('purchase_orders.receive')
+                                            <a href="{{ route('purchase-orders.receive', $po) }}" class="btn-action-view text-success" title="Réceptionner">
+                                                <i class="bi bi-box-arrow-in-down"></i>
+                                            </a>
+                                            @endcan
+                                        @endif
+                                        @if(in_array($po->status, ['brouillon','valide']))
+                                            @can('purchase_orders.edit')
                                             <a href="{{ route('purchase-orders.edit', $po) }}" class="btn-action-edit" title="Modifier">
                                                 <i class="bi bi-pencil"></i>
                                             </a>
+                                            @endcan
                                         @endif
-                                        @can('delete', $po)
+                                        @if(in_array($po->status, ['brouillon','valide','annule']))
+                                        @can('purchase_orders.delete')
                                             <form method="POST" action="{{ route('purchase-orders.destroy', $po) }}"
                                                   onsubmit="return confirm('Supprimer ce bon de commande ?')">
                                                 @csrf @method('DELETE')
@@ -93,6 +107,7 @@
                                                 </button>
                                             </form>
                                         @endcan
+                                        @endif
                                     </div>
                                 </td>
                             </tr>

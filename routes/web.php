@@ -30,6 +30,8 @@ use App\Http\Controllers\ReceptionReportController;
 use App\Http\Controllers\EquipmentController;
 use App\Http\Controllers\WarehouseController;
 use App\Http\Controllers\StockMovementController;
+use App\Http\Controllers\PurchaseReceptionController;
+use App\Http\Controllers\SupplyRequestController;
 use App\Http\Controllers\NotificationController;
 use App\Http\Controllers\ReportController;
 use App\Http\Controllers\ExpenseTemplateController;
@@ -204,6 +206,16 @@ Route::middleware(['auth', 'tenant'])->group(function () {
     Route::resource('purchase-orders', PurchaseOrderController::class);
     Route::patch('purchase-orders/{purchaseOrder}/status', [PurchaseOrderController::class, 'updateStatus'])->name('purchase-orders.status');
     Route::post('purchase-orders/{purchaseOrder}/convert-expense', [PurchaseOrderController::class, 'convertToExpense'])->name('purchase-orders.convert-expense');
+    Route::get('purchase-orders/{purchaseOrder}/receive', [PurchaseReceptionController::class, 'create'])->name('purchase-orders.receive');
+    Route::post('purchase-orders/{purchaseOrder}/receive', [PurchaseReceptionController::class, 'store'])->name('purchase-orders.receive.store');
+
+    // Demandes d'approvisionnement
+    Route::post('supply-requests/{supplyRequest}/submit', [SupplyRequestController::class, 'submit'])->name('supply-requests.submit');
+    Route::post('supply-requests/{supplyRequest}/approve', [SupplyRequestController::class, 'approve'])->name('supply-requests.approve');
+    Route::post('supply-requests/{supplyRequest}/reject', [SupplyRequestController::class, 'reject'])->name('supply-requests.reject');
+    Route::post('supply-requests/{supplyRequest}/cancel', [SupplyRequestController::class, 'cancel'])->name('supply-requests.cancel');
+    Route::post('supply-requests/{supplyRequest}/close', [SupplyRequestController::class, 'close'])->name('supply-requests.close');
+    Route::resource('supply-requests', SupplyRequestController::class);
 
     // ── Wave 7 : Tâches ──────────────────────────────────────────────────────
     Route::get('tasks/kanban', [TaskController::class, 'kanban'])->name('tasks.kanban');

@@ -135,6 +135,11 @@ class Project extends Model
         return $this->hasMany(Amendment::class);
     }
 
+    public function supplyRequests()
+    {
+        return $this->hasMany(SupplyRequest::class);
+    }
+
     public function warehouses()
     {
         return $this->hasMany(Warehouse::class);
@@ -167,7 +172,7 @@ class Project extends Model
                 $q->where('project_id', $this->id)
                   ->orWhereIn('warehouse_id', $warehouseIds);
             })
-            ->selectRaw('material_id, SUM(CASE WHEN type="entree" THEN quantity WHEN type="sortie" THEN -quantity ELSE 0 END) as balance')
+            ->selectRaw('material_id, SUM(' . StockMovement::BALANCE_SQL . ') as balance')
             ->groupBy('material_id')
             ->get()
             ->keyBy('material_id');

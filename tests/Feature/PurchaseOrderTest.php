@@ -35,8 +35,13 @@ class PurchaseOrderTest extends RecetteTestCase
         $this->assertSame('valide', $po->fresh()->status);
         $this->assertTrue($project->projectLogs()->where('action', 'bc_status_updated')->exists());
 
-        // BC-03 : livraison
-        $this->patch(route('purchase-orders.status', $po), ['status' => 'livre'])->assertSessionHas('success');
+        // BC-03 : livraison (par une réception, plus par un changement de statut manuel)
+        $this->patch(route('purchase-orders.status', $po), ['status' => 'livre'])->assertSessionHas('error');
+        $item = $po->items()->first();
+        $this->post(route('purchase-orders.receive.store', $po), [
+            'reception_date' => now()->toDateString(),
+            'quantities'     => [$item->id => 50],
+        ])->assertRedirect(route('purchase-orders.show', $po));
         $this->assertSame('livre', $po->fresh()->status);
 
         // BC-04 : conversion en dépense

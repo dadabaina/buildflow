@@ -272,7 +272,7 @@
                     @endcan
                     <li class="nav-item">
                         <button class="nav-link rounded-3 py-2 px-3 d-flex align-items-center justify-content-center gap-2" :class="{ 'active shadow-sm': activeTab === 'bc' }" @click="activeTab = 'bc'">
-                            <i class="bi bi-cart3"></i> <span>BCs</span>
+                            <i class="bi bi-cart3"></i> <span>Appro. & BCs</span>
                             <span class="badge rounded-pill bg-light text-primary ms-1">{{ $project->purchaseOrders->count() }}</span>
                         </button>
                     </li>
@@ -785,7 +785,7 @@
             {{-- Bons de commande --}}
             <div x-show="activeTab === 'bc'" x-cloak x-transition:enter="transition ease-out duration-300" x-transition:enter-start="opacity-0 transform translate-y-2">
                 @php
-                    $pendingBC = $project->purchaseOrders->whereIn('status', ['brouillon','envoye','partiellement_livre'])->sum('total_ttc');
+                    $pendingBC = $project->purchaseOrders->whereIn('status', ['brouillon','valide','partiellement_livre'])->sum('total_ttc');
                 @endphp
                 @if($pendingBC > 0)
                 <div class="alert alert-warning d-flex align-items-center mb-3">
@@ -793,6 +793,46 @@
                     Total commandes en attente : <strong class="ms-2">{{ number_format($pendingBC, 0, ',', ' ') }} MGA</strong>
                 </div>
                 @endif
+                @can('supply_requests.view')
+                <x-card title="Demandes d'approvisionnement" icon="bi bi-clipboard-check" class="mb-4">
+                    <x-slot name="headerActions">
+                        @can('supply_requests.create')
+                        <a href="{{ route('supply-requests.create', ['project_id' => $project->id]) }}" class="btn btn-sm btn-primary px-3 shadow-sm-app">
+                            <i class="bi bi-plus-lg me-1"></i>Nouvelle demande
+                        </a>
+                        @endcan
+                    </x-slot>
+                    <div class="table-responsive">
+                        <table class="table table-hover align-middle mb-0">
+                            <thead class="bg-light">
+                                <tr>
+                                    <th class="border-0">Référence</th>
+                                    <th class="border-0">Demandeur</th>
+                                    <th class="border-0">Pour le</th>
+                                    <th class="border-0 text-center">Lignes</th>
+                                    <th class="border-0">Statut</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                @forelse($project->supplyRequests as $sr)
+                                <tr>
+                                    <td><a href="{{ route('supply-requests.show', $sr) }}" class="font-monospace small text-decoration-none fw-bold text-primary">{{ $sr->reference }}</a>
+                                        @if($sr->priority === 'urgente')<span class="badge bg-danger ms-1" style="font-size:0.65rem">Urgente</span>@endif
+                                    </td>
+                                    <td class="text-muted small">{{ $sr->requester->name ?? '—' }}</td>
+                                    <td class="text-muted small">{{ $sr->needed_by?->format('d/m/Y') ?? '—' }}</td>
+                                    <td class="text-center small">{{ $sr->items_count }}</td>
+                                    <td><span class="badge {{ $sr->status_badge_class }} px-2 py-1 rounded-pill" style="font-size:0.7rem">{{ $sr->status_libelle }}</span></td>
+                                </tr>
+                                @empty
+                                <tr><td colspan="5" class="text-center py-4 text-muted">Aucune demande d'approvisionnement.</td></tr>
+                                @endforelse
+                            </tbody>
+                        </table>
+                    </div>
+                </x-card>
+                @endcan
+
                 <x-card title="Bons de commande" icon="bi bi-cart3">
                     <x-slot name="headerActions">
                         @can('purchase_orders.create')
@@ -1049,6 +1089,12 @@
                                 <span class="badge bg-danger me-1">
                                     {{ $alert['material']->name }} : {{ number_format($alert['current'], 2) }} / {{ number_format($alert['min'], 2) }} {{ $alert['material']->unit }}
                                 </span>
+                                @can('supply_requests.create')
+                                <a href="{{ route('supply-requests.create', ['project_id' => $project->id, 'material_id' => $alert['material']->id, 'quantity' => max(1, (float) $alert['min'] - (float) $alert['current'])]) }}"
+                                   class="badge bg-white text-danger border border-danger me-2 text-decoration-none" title="Créer une demande d'approvisionnement pour revenir au seuil">
+                                    <i class="bi bi-cart-plus"></i> Demander
+                                </a>
+                                @endcan
                             @endforeach
                         </div>
                     </div>

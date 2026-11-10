@@ -232,7 +232,7 @@ class MaterialController extends Controller
         $this->authorizeCompany($material);
 
         $breakdown = \App\Models\StockMovement::where('material_id', $material->id)
-            ->selectRaw('warehouse_id, SUM(CASE WHEN type="entree" THEN quantity WHEN type="sortie" THEN -quantity ELSE 0 END) as balance')
+            ->selectRaw('warehouse_id, SUM(' . \App\Models\StockMovement::BALANCE_SQL . ') as balance')
             ->groupBy('warehouse_id')
             ->with('warehouse.project')
             ->having('balance', '!=', 0)

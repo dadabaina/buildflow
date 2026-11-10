@@ -6,6 +6,7 @@ use App\Models\User;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Validation\Rule;
 use Spatie\Permission\Models\Role;
 
 class UserController extends Controller
@@ -24,8 +25,9 @@ class UserController extends Controller
     {
         $this->authorize('users.create');
         $roles    = Role::where('company_id', Auth::user()->company_id)->orWhereNull('company_id')->get();
-        $projects = Auth::user()->company->projects()->orderBy('name')->get();
-        return view('users.form', compact('roles', 'projects'));
+        $projects   = Auth::user()->company->projects()->orderBy('name')->get();
+        $warehouses = Auth::user()->company->warehouses()->orderBy('name')->get();
+        return view('users.form', compact('roles', 'projects', 'warehouses'));
     }
 
     public function store(Request $request)
@@ -38,6 +40,8 @@ class UserController extends Controller
             'role'         => 'required|exists:roles,name',
             'project_ids'   => ['nullable', 'array'],
             'project_ids.*' => ['exists:projects,id'],
+            'warehouse_ids'   => ['nullable', 'array'],
+            'warehouse_ids.*' => [Rule::exists('warehouses', 'id')->where('company_id', Auth::user()->company_id)],
         ]);
 
         $company = Auth::user()->company;
@@ -55,6 +59,10 @@ class UserController extends Controller
             $user->managedProjects()->sync($request->input('project_ids', []));
         }
 
+        if ($request->role === 'magasinier') {
+            $user->managedWarehouses()->sync($request->input('warehouse_ids', []));
+        }
+
         return redirect()->route('users.index')->with('success', 'Utilisateur créé.');
     }
 
@@ -65,7 +73,9 @@ class UserController extends Controller
         $roles    = Role::where('company_id', Auth::user()->company_id)->orWhereNull('company_id')->get();
         $projects = Auth::user()->company->projects()->orderBy('name')->get();
         $managedProjectIds = $user->managedProjects()->pluck('projects.id')->toArray();
-        return view('users.form', compact('user', 'roles', 'projects', 'managedProjectIds'));
+        $warehouses = Auth::user()->company->warehouses()->orderBy('name')->get();
+        $managedWarehouseIds = $user->managedWarehouses()->pluck('warehouses.id')->toArray();
+        return view('users.form', compact('user', 'roles', 'projects', 'managedProjectIds', 'warehouses', 'managedWarehouseIds'));
     }
 
     public function update(Request $request, User $user)
@@ -79,6 +89,8 @@ class UserController extends Controller
             'role'          => 'required|exists:roles,name',
             'project_ids'   => ['nullable', 'array'],
             'project_ids.*' => ['exists:projects,id'],
+            'warehouse_ids'   => ['nullable', 'array'],
+            'warehouse_ids.*' => [Rule::exists('warehouses', 'id')->where('company_id', Auth::user()->company_id)],
         ]);
 
         $data = ['name' => $request->name, 'email' => $request->email];
@@ -89,6 +101,7 @@ class UserController extends Controller
         $user->update($data);
         $user->syncRoles([$request->role]);
         $user->managedProjects()->sync($request->role === 'chef_chantier' ? $request->input('project_ids', []) : []);
+        $user->managedWarehouses()->sync($request->role === 'magasinier' ? $request->input('warehouse_ids', []) : []);
 
         return redirect()->route('users.index')->with('success', 'Utilisateur mis à jour.');
     }

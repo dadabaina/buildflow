@@ -12,7 +12,7 @@ class Expense extends Model
     use HasFactory, SoftDeletes, BelongsToCompany;
 
     protected $fillable = [
-        'company_id', 'project_id', 'task_id', 'expense_category_id', 'supplier_id',
+        'company_id', 'project_id', 'task_id', 'expense_category_id', 'supplier_id', 'purchase_order_id',
         'created_by', 'validated_by', 'description', 'expense_date',
         'quantity', 'unit', 'unit_price', 'payment_mode', 'payment_reference',
         'receipt_path', 'status', 'rejection_reason', 'validated_at', 'notes',
@@ -29,6 +29,11 @@ class Expense extends Model
     public function company()
     {
         return $this->belongsTo(Company::class);
+    }
+
+    public function purchaseOrder()
+    {
+        return $this->belongsTo(PurchaseOrder::class);
     }
 
     public function project()
