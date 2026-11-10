@@ -69,7 +69,7 @@
                             <tr>
                                 <td><a href="{{ route('purchase-orders.show', $po) }}">{{ $po->reference }}</a></td>
                                 <td>{{ $po->project->name ?? '-' }}</td>
-                                <td>{{ $po->supplier->name ?? '-' }}</td>
+                                <td>{!! $po->supplier ? e($po->supplier->name) : '<span class="badge bg-warning text-dark">À définir</span>' !!}</td>
                                 <td>{{ $po->order_date->format('d/m/Y') }}</td>
                                 @php $late = $po->delivery_date && $po->delivery_date->isPast() && in_array($po->status, ['valide', 'partiellement_livre']); @endphp
                                 <td class="{{ $late ? 'text-danger fw-bold' : '' }}" @if($late) title="Livraison en retard" @endif>

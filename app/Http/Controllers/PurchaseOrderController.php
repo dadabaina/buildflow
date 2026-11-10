@@ -98,7 +98,7 @@ class PurchaseOrderController extends Controller
         \App\Models\ProjectLog::log(
             $po->project_id,
             'bc_created',
-            "Nouveau Bon de Commande créé : {$po->reference} auprès de {$po->supplier->name}."
+            "Nouveau Bon de Commande créé : {$po->reference} auprès de " . ($po->supplier->name ?? 'fournisseur à définir') . '.'
                 . ($po->supplyRequest ? " (demande {$po->supplyRequest->reference})" : '')
         );
 
@@ -198,6 +198,9 @@ class PurchaseOrderController extends Controller
         }
         if ($newStatus === 'valide' && $purchaseOrder->items()->doesntExist()) {
             return back()->with('error', 'Un BC sans ligne ne peut pas être validé.');
+        }
+        if ($newStatus === 'valide' && ! $purchaseOrder->supplier_id) {
+            return back()->with('error', 'Choisissez le fournisseur (bouton « Modifier ») avant de valider ce BC.');
         }
         if ($newStatus === 'annule' && $purchaseOrder->receptions()->exists()) {
             return back()->with('error', 'Un BC déjà (partiellement) réceptionné ne peut pas être annulé.');

@@ -33,6 +33,12 @@
                     @csrf
                     @if(isset($supplyRequest)) @method('PUT') @endif
 
+                    @if(isset($supplyRequest) && $supplyRequest->status === 'soumise')
+                    <div class="alert alert-info small m-3 mb-0">
+                        <i class="bi bi-info-circle me-1"></i>Demande soumise par <strong>{{ $supplyRequest->requester->name ?? '—' }}</strong> :
+                        vous pouvez retirer des lignes ou changer les quantités avant de l'approuver. La modification est tracée dans l'historique du chantier.
+                    </div>
+                    @endif
                     <div class="card-body"
                          x-data="{
                              items: {{ json_encode(array_values($initialItems)) }},
@@ -136,12 +142,23 @@
                     <div class="card-footer d-flex justify-content-between">
                         <a href="{{ isset($supplyRequest) ? route('supply-requests.show', $supplyRequest) : route('supply-requests.index') }}" class="btn btn-secondary">Annuler</a>
                         <div class="d-flex gap-2">
-                            <button type="submit" name="action" value="draft" class="btn btn-outline-primary">
-                                <i class="bi bi-save me-1"></i>Enregistrer en brouillon
-                            </button>
-                            <button type="submit" name="action" value="submit" class="btn btn-primary">
-                                <i class="bi bi-send me-1"></i>Soumettre pour approbation
-                            </button>
+                            @if(isset($supplyRequest) && $supplyRequest->status === 'soumise')
+                                <button type="submit" name="action" value="save" class="btn btn-outline-primary">
+                                    <i class="bi bi-save me-1"></i>Enregistrer les modifications
+                                </button>
+                                @can('supply_requests.approve')
+                                <button type="submit" name="action" value="approve" class="btn btn-success">
+                                    <i class="bi bi-check-lg me-1"></i>Enregistrer et approuver
+                                </button>
+                                @endcan
+                            @else
+                                <button type="submit" name="action" value="draft" class="btn btn-outline-primary">
+                                    <i class="bi bi-save me-1"></i>Enregistrer en brouillon
+                                </button>
+                                <button type="submit" name="action" value="submit" class="btn btn-primary">
+                                    <i class="bi bi-send me-1"></i>Soumettre pour approbation
+                                </button>
+                            @endif
                         </div>
                     </div>
                 </form>

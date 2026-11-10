@@ -25,7 +25,11 @@
                                 <div class="d-flex flex-wrap gap-3 align-items-center">
                                     <span class="text-muted small"><i class="bx bx-calendar me-1"></i>{{ $purchaseOrder->order_date->format('d/m/Y') }}</span>
                                     <span class="text-muted small"><i class="bx bx-building me-1"></i>{{ $purchaseOrder->project->name ?? 'Sans projet' }}</span>
-                                    <span class="text-muted small"><i class="bx bx-store me-1"></i>{{ $purchaseOrder->supplier->name ?? 'Sans fournisseur' }}</span>
+                                    @if($purchaseOrder->supplier)
+                                    <span class="text-muted small"><i class="bx bx-store me-1"></i>{{ $purchaseOrder->supplier->name }}</span>
+                                    @else
+                                    <span class="badge bg-warning text-dark"><i class="bx bx-store me-1"></i>Fournisseur à définir</span>
+                                    @endif
                                 </div>
                             </div>
                         </div>
@@ -53,6 +57,19 @@
             </div>
         </div>
     </div>
+
+    @if($purchaseOrder->status === 'brouillon' && (! $purchaseOrder->supplier_id || $purchaseOrder->items->contains(fn ($i) => (float) $i->unit_price <= 0)))
+    <div class="alert alert-warning d-flex align-items-center mb-4">
+        <i class="bx bx-error fs-4 me-2"></i>
+        <div>
+            Ce bon de commande est un brouillon à compléter avant validation :
+            @if(! $purchaseOrder->supplier_id)<strong>choisir le fournisseur</strong>@endif
+            @if(! $purchaseOrder->supplier_id && $purchaseOrder->items->contains(fn ($i) => (float) $i->unit_price <= 0)) et @endif
+            @if($purchaseOrder->items->contains(fn ($i) => (float) $i->unit_price <= 0))<strong>saisir les prix manquants</strong>@endif.
+            Vous pouvez aussi retirer des lignes ou changer les quantités (bouton « Modifier »).
+        </div>
+    </div>
+    @endif
 
     <!-- Stats Row -->
     <div class="row g-4 mb-4">

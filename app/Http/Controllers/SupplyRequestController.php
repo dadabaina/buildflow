@@ -3,7 +3,9 @@
 namespace App\Http\Controllers;
 
 use App\Models\Material;
+use App\Models\MaterialPrice;
 use App\Models\Project;
+use App\Models\PurchaseOrder;
 use App\Models\SupplyRequest;
 use App\Models\User;
 use App\Notifications\SupplyRequestDecided;
@@ -127,8 +129,18 @@ class SupplyRequestController extends Controller
             $this->syncItems($supplyRequest, $items);
         });
 
+        // Ajustement par l'approbateur d'une demande déjà soumise : tracé dans l'historique.
+        if ($supplyRequest->status === 'soumise') {
+            \App\Models\ProjectLog::log($supplyRequest->project_id, 'da_updated',
+                "Demande d'approvisionnement {$supplyRequest->reference} ajustée par " . Auth::user()->name . ' avant approbation.');
+        }
+
         if ($request->input('action') === 'submit') {
             return $this->doSubmit($supplyRequest);
+        }
+        if ($request->input('action') === 'approve') {
+            $this->authorize('supply_requests.approve');
+            return $this->doApprove($supplyRequest->fresh());
         }
 
         return redirect()->route('supply-requests.show', $supplyRequest)->with('success', 'Demande mise à jour.');
@@ -160,21 +172,8 @@ class SupplyRequestController extends Controller
     public function approve(SupplyRequest $supplyRequest)
     {
         $this->authorize('supply_requests.approve');
-        if ($supplyRequest->status !== 'soumise') {
-            return back()->with('error', 'Seule une demande soumise peut être approuvée.');
-        }
 
-        $supplyRequest->update([
-            'status'      => 'approuvee',
-            'approved_by' => Auth::id(),
-            'approved_at' => now(),
-        ]);
-
-        \App\Models\ProjectLog::log($supplyRequest->project_id, 'da_approved',
-            "Demande d'approvisionnement {$supplyRequest->reference} approuvée.");
-        $this->notifyRequester($supplyRequest);
-
-        return back()->with('success', 'Demande approuvée. Vous pouvez maintenant créer le(s) bon(s) de commande.');
+        return $this->doApprove($supplyRequest);
     }
 
     public function reject(Request $request, SupplyRequest $supplyRequest)
@@ -263,6 +262,88 @@ class SupplyRequestController extends Controller
         return redirect()->route('supply-requests.show', $supplyRequest)->with('success', 'Demande soumise pour approbation.');
     }
 
+    /**
+     * Approuve la demande et crée aussitôt un bon de commande en brouillon
+     * reprenant toutes les lignes. L'acheteur y choisit ensuite le fournisseur,
+     * ajuste prix / quantités / lignes, puis valide le BC.
+     */
+    private function doApprove(SupplyRequest $supplyRequest)
+    {
+        if ($supplyRequest->status !== 'soumise') {
+            return redirect()->route('supply-requests.show', $supplyRequest)
+                ->with('error', 'Seule une demande soumise peut être approuvée.');
+        }
+        if ($supplyRequest->items()->doesntExist()) {
+            return redirect()->route('supply-requests.show', $supplyRequest)
+                ->with('error', 'La demande ne contient aucune ligne.');
+        }
+
+        $purchaseOrder = DB::transaction(function () use ($supplyRequest) {
+            $supplyRequest->update([
+                'status'      => 'approuvee',
+                'approved_by' => Auth::id(),
+                'approved_at' => now(),
+            ]);
+
+            return $this->createDraftPurchaseOrder($supplyRequest);
+        });
+        $supplyRequest->refreshOrderStatus();
+
+        \App\Models\ProjectLog::log($supplyRequest->project_id, 'da_approved',
+            "Demande d'approvisionnement {$supplyRequest->reference} approuvée — BC brouillon {$purchaseOrder->reference} créé.");
+        $this->notifyRequester($supplyRequest);
+
+        $message = "Demande approuvée. Le bon de commande brouillon {$purchaseOrder->reference} a été créé : "
+            . 'choisissez le fournisseur, vérifiez les prix et les lignes, puis validez-le.';
+
+        return Auth::user()->can('purchase_orders.edit')
+            ? redirect()->route('purchase-orders.edit', $purchaseOrder)->with('success', $message)
+            : redirect()->route('supply-requests.show', $supplyRequest)->with('success', $message);
+    }
+
+    private function createDraftPurchaseOrder(SupplyRequest $supplyRequest): PurchaseOrder
+    {
+        $supplyRequest->load(['items', 'project.warehouses']);
+
+        $purchaseOrder = PurchaseOrder::create([
+            'company_id'        => $supplyRequest->company_id,
+            'project_id'        => $supplyRequest->project_id,
+            'supplier_id'       => null,
+            'warehouse_id'      => $supplyRequest->warehouse_id ?? $supplyRequest->project?->warehouses->first()?->id,
+            'supply_request_id' => $supplyRequest->id,
+            'created_by'        => Auth::id(),
+            'order_date'        => today()->toDateString(),
+            'delivery_date'     => $supplyRequest->needed_by?->toDateString(),
+            'status'            => 'brouillon',
+            'tva_rate'          => 20,
+            'notes'             => "Créé automatiquement à l'approbation de la demande {$supplyRequest->reference}.",
+        ]);
+
+        foreach ($supplyRequest->items->values() as $i => $item) {
+            $quantity = $item->remainingToOrder();
+            if ($quantity <= 0) {
+                continue;
+            }
+            // Prix proposé : dernier prix connu du matériau dans la bibliothèque (sinon 0, à saisir).
+            $lastPrice = $item->material_id
+                ? MaterialPrice::where('material_id', $item->material_id)->latest('effective_date')->latest('id')->value('unit_price')
+                : null;
+
+            $purchaseOrder->items()->create([
+                'material_id'            => $item->material_id,
+                'supply_request_item_id' => $item->id,
+                'description'            => $item->description,
+                'quantity'               => $quantity,
+                'unit'                   => $item->unit,
+                'unit_price'             => (float) ($lastPrice ?? 0),
+                'sort_order'             => $i,
+            ]);
+        }
+        $purchaseOrder->recalcTotals();
+
+        return $purchaseOrder;
+    }
+
     private function notifyRequester(SupplyRequest $supplyRequest): void
     {
         $requester = $supplyRequest->requester;
@@ -300,13 +381,12 @@ class SupplyRequestController extends Controller
         abort_unless($this->visibleQuery()->whereKey($supplyRequest->id)->exists(), 403);
     }
 
-    /** Seul le demandeur (ou un approbateur) modifie / soumet une demande, et seulement en brouillon. */
+    /** Brouillon : demandeur ou approbateur. Soumise : approbateur uniquement (ajustement avant approbation). */
     private function authorizeOwnerEdit(SupplyRequest $supplyRequest): void
     {
-        $this->authorize('supply_requests.create');
-        $user = Auth::user();
-        abort_unless($supplyRequest->requested_by === $user->id || $user->can('supply_requests.approve'), 403);
-        abort_unless($supplyRequest->isEditable(), 403, 'Seule une demande en brouillon peut être modifiée.');
+        $this->authorizeVisible($supplyRequest);
+        abort_unless($supplyRequest->isEditableBy(Auth::user()), 403,
+            "Cette demande n'est plus modifiable (seul un approbateur peut ajuster une demande soumise).");
     }
 
     /** Chantiers sur lesquels l'utilisateur peut demander (chef de chantier : ses chantiers). */

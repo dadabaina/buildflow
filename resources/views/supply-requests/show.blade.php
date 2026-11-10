@@ -9,7 +9,7 @@
         $user        = auth()->user();
         $isOwner     = $supplyRequest->requested_by === $user->id;
         $canApprove  = $user->can('supply_requests.approve');
-        $canEdit     = $supplyRequest->isEditable() && ($isOwner || $canApprove) && $user->can('supply_requests.create');
+        $canEdit     = $supplyRequest->isEditableBy($user);
     @endphp
 
     <div class="card border-0 shadow-sm mb-4">
@@ -29,25 +29,32 @@
             </div>
             <div class="d-flex flex-wrap gap-2 align-items-start">
                 @if($canEdit)
-                    <a href="{{ route('supply-requests.edit', $supplyRequest) }}" class="btn btn-outline-primary"><i class="bi bi-pencil me-1"></i>Modifier</a>
+                    <a href="{{ route('supply-requests.edit', $supplyRequest) }}" class="btn btn-outline-primary">
+                        <i class="bi bi-pencil me-1"></i>{{ $supplyRequest->status === 'soumise' ? 'Ajuster les lignes' : 'Modifier' }}
+                    </a>
+                    @if($supplyRequest->status === 'brouillon')
                     <form method="POST" action="{{ route('supply-requests.submit', $supplyRequest) }}">
                         @csrf
                         <button class="btn btn-primary"><i class="bi bi-send me-1"></i>Soumettre</button>
                     </form>
+                    @endif
                 @endif
 
                 @if($supplyRequest->status === 'soumise' && $canApprove)
                     <form method="POST" action="{{ route('supply-requests.approve', $supplyRequest) }}">
                         @csrf
-                        <button class="btn btn-success"><i class="bi bi-check-lg me-1"></i>Approuver</button>
+                        <button class="btn btn-success" title="Crée automatiquement un bon de commande brouillon avec toutes les lignes">
+                            <i class="bi bi-check-lg me-1"></i>Approuver et créer le BC
+                        </button>
                     </form>
                     <button class="btn btn-outline-danger" data-bs-toggle="collapse" data-bs-target="#rejectForm"><i class="bi bi-x-lg me-1"></i>Refuser</button>
                 @endif
 
                 @if($supplyRequest->canBeOrdered())
                     @can('purchase_orders.create')
-                    <a href="{{ route('purchase-orders.create', ['supply_request_id' => $supplyRequest->id]) }}" class="btn btn-primary" id="tour-sr-order">
-                        <i class="bi bi-cart-plus me-1"></i>Créer un bon de commande
+                    <a href="{{ route('purchase-orders.create', ['supply_request_id' => $supplyRequest->id]) }}" class="btn btn-outline-primary" id="tour-sr-order"
+                       title="Pour commander le reste chez un autre fournisseur">
+                        <i class="bi bi-cart-plus me-1"></i>Commander le reste
                     </a>
                     @endcan
                 @endif

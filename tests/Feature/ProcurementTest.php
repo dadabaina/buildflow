@@ -88,25 +88,34 @@ class ProcurementTest extends RecetteTestCase
         // Le chef ne peut pas approuver sa propre demande
         $this->post(route('supply-requests.approve', $sr))->assertForbidden();
 
-        // 2. L'admin approuve, puis crée le BC depuis la demande (quantités pré-remplies)
+        // 2. L'admin approuve : un BC brouillon est créé automatiquement avec toutes les lignes
         $this->actAs($this->admin);
-        $this->post(route('supply-requests.approve', $sr))->assertSessionHas('success');
-        $this->assertSame('approuvee', $sr->fresh()->status);
-        $this->get(route('purchase-orders.create', ['supply_request_id' => $sr->id]))->assertOk()->assertSee($sr->reference);
+        $po = null;
+        $resp = $this->post(route('supply-requests.approve', $sr));
+        $po = PurchaseOrder::first();
+        $resp->assertRedirect(route('purchase-orders.edit', $po));
+        $this->assertSame('brouillon', $po->status);
+        $this->assertNull($po->supplier_id, 'Fournisseur choisi ensuite par l\'acheteur');
+        $this->assertSame($sr->id, $po->supply_request_id);
+        $this->assertSame($this->warehouse->id, $po->warehouse_id);
+        $this->assertCount(2, $po->items);
+        $this->assertSame('commandee', $sr->fresh()->status, 'Tout est commandé : la demande passe en « commandée »');
 
+        // Validation impossible sans fournisseur
+        $this->patch(route('purchase-orders.status', $po), ['status' => 'valide'])->assertSessionHas('error');
+
+        // L'acheteur complète le brouillon (fournisseur, prix) puis valide
         [$ligneCiment, $ligneTransport] = $sr->items;
-        $this->post(route('purchase-orders.store'), [
+        $this->put(route('purchase-orders.update', $po), [
             'project_id' => $this->project->id, 'supplier_id' => $this->supplier->id, 'warehouse_id' => $this->warehouse->id,
-            'supply_request_id' => $sr->id, 'order_date' => now()->toDateString(), 'tva_rate' => 20,
+            'order_date' => now()->toDateString(), 'tva_rate' => 20,
             'items' => [
                 ['material_id' => $this->ciment->id, 'supply_request_item_id' => $ligneCiment->id, 'description' => 'Ciment CPA 42.5', 'quantity' => 100, 'unit' => 'sac', 'unit_price' => 30000],
                 ['supply_request_item_id' => $ligneTransport->id, 'description' => 'Transport', 'quantity' => 1, 'unit' => 'forfait', 'unit_price' => 50000],
             ],
-        ])->assertRedirect(route('purchase-orders.index'));
-        $po = PurchaseOrder::first();
-        $this->assertSame($sr->id, $po->supply_request_id);
-        $this->assertSame('commandee', $sr->fresh()->status, 'Tout est commandé : la demande passe en « commandée »');
+        ])->assertRedirect(route('purchase-orders.show', $po));
         $this->patch(route('purchase-orders.status', $po), ['status' => 'valide'])->assertSessionHas('success');
+        $po->refresh();
 
         // 3. Le magasinier réceptionne 60 sacs + le transport
         $this->actAs($magasinier);
@@ -140,6 +149,66 @@ class ProcurementTest extends RecetteTestCase
         $this->post(route('purchase-orders.convert-expense', $po))->assertSessionHas('error');
         $this->assertEquals(100 * 30000 + 50000, (float) Expense::where('purchase_order_id', $po->id)->sum('total_amount'),
             'Aucune dépense en double');
+    }
+
+    /** L'approbateur ajuste une demande soumise (retire une ligne, réduit une quantité) puis l'approuve. */
+    public function test_approbateur_ajuste_la_demande_avant_approbation(): void
+    {
+        $chef = $this->makeUser($this->company, 'chef_chantier');
+        $chef->managedProjects()->sync([$this->project->id]);
+        $sr = SupplyRequest::create(['company_id' => $this->company->id, 'project_id' => $this->project->id,
+            'requested_by' => $chef->id, 'status' => 'soumise', 'priority' => 'normale']);
+        $sr->items()->create(['material_id' => $this->ciment->id, 'description' => 'Ciment', 'quantity' => 100, 'unit' => 'sac']);
+        $sr->items()->create(['description' => 'Gravier', 'quantity' => 5, 'unit' => 'm3']);
+
+        // Le demandeur ne peut plus modifier une demande soumise
+        $this->actAs($chef);
+        $this->get(route('supply-requests.edit', $sr))->assertForbidden();
+
+        // L'approbateur retire le gravier, réduit le ciment à 80, et approuve dans la foulée
+        \App\Models\MaterialPrice::create(['company_id' => $this->company->id, 'material_id' => $this->ciment->id,
+            'unit_price' => 32000, 'effective_date' => now()->toDateString()]);
+        $this->actAs($this->admin);
+        $this->get(route('supply-requests.edit', $sr))->assertOk();
+        $this->put(route('supply-requests.update', $sr), [
+            'project_id' => $this->project->id, 'priority' => 'normale', 'action' => 'approve',
+            'items' => [['material_id' => $this->ciment->id, 'description' => 'Ciment', 'quantity' => 80, 'unit' => 'sac']],
+        ])->assertRedirect();
+
+        $sr->refresh();
+        $this->assertSame('commandee', $sr->status);
+        $this->assertCount(1, $sr->items);
+        $this->assertTrue($this->project->projectLogs()->where('action', 'da_updated')->exists(), 'Ajustement tracé');
+
+        $po = PurchaseOrder::where('supply_request_id', $sr->id)->first();
+        $this->assertCount(1, $po->items);
+        $this->assertEquals(80, (float) $po->items->first()->quantity);
+        $this->assertEquals(32000, (float) $po->items->first()->unit_price, 'Dernier prix connu proposé');
+        $this->assertSame(1, $chef->notifications()->count(), 'Le demandeur est notifié de l\'approbation');
+    }
+
+    /** Le BC brouillon reste modifiable : retirer une ligne rend le reste de la demande commandable. */
+    public function test_bc_brouillon_modifiable_apres_transformation(): void
+    {
+        $sr = SupplyRequest::create(['company_id' => $this->company->id, 'project_id' => $this->project->id,
+            'requested_by' => $this->admin->id, 'status' => 'soumise', 'priority' => 'normale']);
+        $ciment = $sr->items()->create(['material_id' => $this->ciment->id, 'description' => 'Ciment', 'quantity' => 10, 'unit' => 'sac']);
+        $sr->items()->create(['description' => 'Gravier', 'quantity' => 5, 'unit' => 'm3']);
+
+        $this->post(route('supply-requests.approve', $sr));
+        $po = PurchaseOrder::where('supply_request_id', $sr->id)->first();
+        $this->assertCount(2, $po->items);
+
+        // On ne garde que le ciment (le gravier sera commandé ailleurs)
+        $this->put(route('purchase-orders.update', $po), [
+            'project_id' => $this->project->id, 'supplier_id' => $this->supplier->id,
+            'order_date' => now()->toDateString(), 'tva_rate' => 20,
+            'items' => [['material_id' => $this->ciment->id, 'supply_request_item_id' => $ciment->id, 'description' => 'Ciment', 'quantity' => 10, 'unit' => 'sac', 'unit_price' => 30000]],
+        ])->assertRedirect(route('purchase-orders.show', $po));
+
+        $this->assertCount(1, $po->fresh()->items);
+        $this->assertSame('approuvee', $sr->fresh()->status, 'Le gravier reste à commander');
+        $this->get(route('purchase-orders.create', ['supply_request_id' => $sr->id]))->assertOk()->assertSee('Gravier');
     }
 
     public function test_reception_superieure_au_reste_refusee(): void

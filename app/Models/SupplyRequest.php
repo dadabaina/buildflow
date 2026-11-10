@@ -90,6 +90,22 @@ class SupplyRequest extends Model
         return $this->status === 'brouillon';
     }
 
+    /**
+     * Brouillon : modifiable par le demandeur ou un approbateur.
+     * Soumise : seul un approbateur peut encore l'ajuster (retirer des lignes,
+     * changer les quantités) avant de l'approuver.
+     */
+    public function isEditableBy(User $user): bool
+    {
+        $canApprove = $user->can('supply_requests.approve');
+
+        return match ($this->status) {
+            'brouillon' => $this->requested_by === $user->id || $canApprove,
+            'soumise'   => $canApprove,
+            default     => false,
+        };
+    }
+
     public function canBeCancelled(): bool
     {
         return in_array($this->status, ['brouillon', 'soumise', 'approuvee'], true)

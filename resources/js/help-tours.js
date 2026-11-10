@@ -52,7 +52,7 @@ const tours = {
 
     'supply-requests.index': [
         { element: '#tour-sr-new', popover: { title: "Demander du matériel", description: "Le chef de chantier ou le magasinier exprime un besoin : articles, quantités, date souhaitée." } },
-        { element: '#tour-sr-table', popover: { title: 'Suivi des demandes', description: "Soumise → approuvée par un responsable → commandée (bon de commande créé) → livrée." } },
+        { element: '#tour-sr-table', popover: { title: 'Suivi des demandes', description: "Soumise → ajustée si besoin puis approuvée par un responsable : un bon de commande brouillon est alors créé automatiquement avec toutes les lignes, à compléter (fournisseur, prix) avant validation." } },
     ],
 
     'invoices.index': [
