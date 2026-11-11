@@ -177,9 +177,13 @@
                                         @endif
                                         @if($att->isAllocationWindowOpen() || auth()->user()->can('attendances.edit'))
                                             @can('attendances.create')
-                                            <a href="{{ route('attendances.allocations.edit', $att) }}" class="btn btn-link btn-sm p-0 ms-1 align-baseline" title="Répartir la journée entre les tâches">
-                                                <i class="bi bi-diagram-3"></i> Répartir
-                                            </a>
+                                            <div class="mt-1">
+                                                <a href="{{ route('attendances.allocations.edit', $att) }}"
+                                                   class="btn btn-sm {{ $reste > 0 ? 'btn-warning' : 'btn-outline-primary' }} py-0 px-2"
+                                                   title="Répartir la journée entre plusieurs tâches et postes">
+                                                    <i class="bi bi-diagram-3 me-1"></i>{{ $reste > 0 ? 'Répartir' : 'Modifier' }}
+                                                </a>
+                                            </div>
                                             @endcan
                                         @endif
                                     @endif
