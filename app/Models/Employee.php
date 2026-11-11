@@ -64,6 +64,11 @@ class Employee extends Model
             ->withTimestamps();
     }
 
+    public function tasks()
+    {
+        return $this->belongsToMany(Task::class, 'task_employees');
+    }
+
     public function attendances()
     {
         return $this->hasMany(Attendance::class);
@@ -111,6 +116,45 @@ class Employee extends Model
      * du pivot project_employees si défini, sinon retombe sur les valeurs
      * par défaut du salarié.
      */
+    /** Postes que l'employé peut exercer : poste principal + postes secondaires. */
+    public function postes()
+    {
+        $postes = $this->relationLoaded('jobTypes') ? $this->jobTypes : $this->jobTypes()->get();
+        if ($this->job_type_id && ! $postes->contains('id', $this->job_type_id) && $this->jobType) {
+            $postes = $postes->prepend($this->jobType);
+        }
+
+        return $postes->values();
+    }
+
+    /** Poste proposé par défaut : le principal, sinon le seul poste de l'employé. */
+    public function defaultPosteId(): ?int
+    {
+        if ($this->job_type_id) {
+            return $this->job_type_id;
+        }
+        $postes = $this->postes();
+
+        return $postes->count() === 1 ? $postes->first()->id : null;
+    }
+
+    /**
+     * Coût horaire indicatif sur un chantier, à partir du tarif effectif
+     * (journée = 8 h, semaine = 6 jours, mois = 26 jours ouvrés).
+     */
+    public function hourlyCostFor(int $projectId): float
+    {
+        $rate = $this->effectiveRateFor($projectId);
+
+        $daily = match ($rate['frequency']) {
+            'hebdomadaire' => (float) ($rate['weekly_rate'] ?? 0) / 6,
+            'mensuel'      => (float) ($rate['monthly_salary'] ?? 0) / 26,
+            default        => (float) ($rate['daily_rate'] ?? 0),
+        };
+
+        return round($daily / 8, 2);
+    }
+
     public function effectiveRateFor(int $projectId): array
     {
         $pivot = $this->projects()->where('projects.id', $projectId)->first()?->pivot;

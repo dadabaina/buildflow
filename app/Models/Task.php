@@ -27,6 +27,12 @@ class Task extends Model
     public function createdBy() { return $this->belongsTo(User::class, 'created_by'); }
     public function quoteItem() { return $this->belongsTo(QuoteItem::class); }
 
+    /** Heures pointées sur cette tâche (détail des journées de pointage). */
+    public function attendanceAllocations()
+    {
+        return $this->hasMany(AttendanceAllocation::class);
+    }
+
     public function employees()
     {
         return $this->belongsToMany(Employee::class, 'task_employees');

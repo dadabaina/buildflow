@@ -79,7 +79,7 @@
                             <th>Sortie</th>
                             <th class="text-end">Heures</th>
                             <th class="text-end">Jours</th>
-                            <th>Tâche</th>
+                            <th>Tâches de la journée</th>
                             <th>Statut</th>
                             <th class="text-end">Actions</th>
                         </tr>
@@ -156,20 +156,32 @@
                                 <td>{{ $att->check_out ?? '-' }}</td>
                                 <td class="text-end">{{ $att->hours_worked ? number_format($att->hours_worked, 2, ',', '') . 'h' : '-' }}</td>
                                 <td class="text-end">{{ $att->days_worked ? number_format($att->days_worked, 2, ',', '') . 'j' : '-' }}</td>
-                                <td>
-                                    @if($att->task)
-                                        <span class="badge bg-light text-dark border">{{ $att->task->title }}</span>
-                                    @endif
-                                    @if($att->task_note)
-                                        <div class="small text-muted">{{ Str::limit($att->task_note, 40) }}</div>
-                                    @endif
-                                    @if(!$att->task && !$att->task_note)
-                                        <span class="text-muted">—</span>
-                                    @endif
-                                    @if($att->work_date->isToday())
-                                        <button type="button" class="btn btn-link btn-sm p-0 ms-1 align-baseline" data-bs-toggle="modal" data-bs-target="#taskModal{{ $att->id }}" title="Modifier la tâche du jour">
-                                            <i class="bi bi-pencil-square"></i>
-                                        </button>
+                                <td style="min-width: 200px">
+                                    @forelse($att->allocations as $alloc)
+                                        <div class="small text-nowrap">
+                                            <span class="fw-semibold">{{ rtrim(rtrim(number_format($alloc->hours, 2, ',', ''), '0'), ',') }} h</span>
+                                            · {{ $alloc->task->title ?? 'Sans tâche' }}
+                                            @if($alloc->jobType)<span class="text-muted">({{ $alloc->jobType->name }})</span>@endif
+                                        </div>
+                                    @empty
+                                        @if($att->task_note)
+                                            <div class="small text-muted">{{ Str::limit($att->task_note, 40) }}</div>
+                                        @else
+                                            <span class="text-muted">—</span>
+                                        @endif
+                                    @endforelse
+                                    @if($att->canBeAllocated())
+                                        @php $reste = $att->unallocatedHours(); @endphp
+                                        @if($reste > 0)
+                                            <span class="badge bg-warning text-dark mt-1" title="Heures de présence non réparties sur une tâche">{{ rtrim(rtrim(number_format($reste, 2, ',', ''), '0'), ',') }} h non réparties</span>
+                                        @endif
+                                        @if($att->isAllocationWindowOpen() || auth()->user()->can('attendances.edit'))
+                                            @can('attendances.create')
+                                            <a href="{{ route('attendances.allocations.edit', $att) }}" class="btn btn-link btn-sm p-0 ms-1 align-baseline" title="Répartir la journée entre les tâches">
+                                                <i class="bi bi-diagram-3"></i> Répartir
+                                            </a>
+                                            @endcan
+                                        @endif
                                     @endif
                                 </td>
                                 <td><span class="badge {{ $att->status_badge_class }}">{{ $att->status_libelle }}</span></td>
@@ -203,40 +215,6 @@
             <div class="card-footer">{{ $attendances->links() }}</div>
         @endif
     </div>
-
-    {{-- Modales de modification de tâche (pointages du jour uniquement) --}}
-    @foreach($attendances as $att)
-        @if($att->work_date->isToday())
-        <div class="modal fade" id="taskModal{{ $att->id }}" tabindex="-1" aria-hidden="true">
-            <div class="modal-dialog">
-                <div class="modal-content">
-                    <form method="POST" action="{{ route('attendances.task.update', $att) }}">
-                        @csrf @method('PATCH')
-                        <div class="modal-header">
-                            <h6 class="modal-title">Tâche — {{ $att->employee?->full_name }} ({{ $att->work_date->format('d/m/Y') }})</h6>
-                            <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
-                        </div>
-                        <div class="modal-body">
-                            <label class="form-label small">Tâche</label>
-                            <select name="task_id" class="form-select mb-2">
-                                <option value="">— Aucune / non précisée —</option>
-                                @foreach($att->project->tasks as $t)
-                                    <option value="{{ $t->id }}" @selected($att->task_id == $t->id)>{{ $t->title }}</option>
-                                @endforeach
-                            </select>
-                            <label class="form-label small">Précision libre</label>
-                            <input type="text" name="task_note" class="form-control" maxlength="255" value="{{ $att->task_note }}">
-                        </div>
-                        <div class="modal-footer">
-                            <button type="button" class="btn btn-outline-secondary btn-sm" data-bs-dismiss="modal">Annuler</button>
-                            <button type="submit" class="btn btn-primary btn-sm">Enregistrer</button>
-                        </div>
-                    </form>
-                </div>
-            </div>
-        </div>
-        @endif
-    @endforeach
 
     {{-- Aperçu photo pointage --}}
     <div class="modal fade" id="photoPreviewModal" tabindex="-1">

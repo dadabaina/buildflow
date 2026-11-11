@@ -908,6 +908,7 @@
                                     <th class="border-0">Progression</th>
                                     <th class="border-0 text-end" title="Déboursé sec (DBE) de la ligne de devis d'origine">Prévu (DBE)</th>
                                     <th class="border-0 text-end">Dépenses</th>
+                                    <th class="border-0 text-end" title="Heures pointées sur la tâche (détail des journées) × coût horaire de chaque employé. Indicatif : la paie réelle passe par les paiements salariés.">Main-d'œuvre</th>
                                     <th class="border-0">Échéance</th>
                                     <th class="border-0">Statut</th>
                                 </tr>
@@ -949,11 +950,20 @@
                                             {{ number_format($task->validated_expenses_total ?? 0, 0, ',', ' ') }} MGA
                                         </a>
                                     </td>
+                                    <td class="text-end small">
+                                        @php $mo = $labourByTask[$task->id] ?? null; @endphp
+                                        @if($mo)
+                                            <div class="fw-bold text-dark">{{ number_format($mo['cost'], 0, ',', ' ') }} MGA</div>
+                                            <div class="text-muted">{{ rtrim(rtrim(number_format($mo['hours'], 2, ',', ''), '0'), ',') }} h</div>
+                                        @else
+                                            <span class="text-muted">—</span>
+                                        @endif
+                                    </td>
                                     <td class="text-muted small {{ $task->isOverdue() ? 'text-danger fw-bold' : '' }}">{{ $task->due_date?->format('d/m/Y') ?? '—' }}</td>
                                     <td><span class="badge {{ $task->status_badge_class }} px-2 py-1 rounded-pill" style="font-size:0.7rem">{{ $task->status_libelle }}</span></td>
                                 </tr>
                                 @empty
-                                <tr><td colspan="7" class="text-center py-5 text-muted">Aucune tâche.</td></tr>
+                                <tr><td colspan="8" class="text-center py-5 text-muted">Aucune tâche.</td></tr>
                                 @endforelse
                             </tbody>
                         </table>

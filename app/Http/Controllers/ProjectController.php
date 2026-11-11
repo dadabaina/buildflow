@@ -111,9 +111,10 @@ class ProjectController extends Controller
 
         $jobTypes = \App\Models\JobType::with('category')->where('company_id', currentCompany()->id)->orderBy('name')->get();
         $stockAlerts = $project->getLowStockMaterials();
+        $labourByTask = \App\Services\LabourCost::byTask($project->tasks->pluck('id'));
         $materials = \App\Models\Material::where('company_id', $project->company_id)->orderBy('name')->get();
 
-        return view('projects.show', compact('project', 'stockByItem', 'jobTypes', 'stockAlerts', 'materials'));
+        return view('projects.show', compact('project', 'stockByItem', 'jobTypes', 'stockAlerts', 'materials', 'labourByTask'));
     }
 
     public function updateThreshold(Request $request, Project $project)

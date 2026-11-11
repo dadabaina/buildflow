@@ -35,7 +35,7 @@ class AttendanceController extends Controller
             $query->where('status', $status);
         }
 
-        $attendances = $query->with('task')->paginate(25)->withQueryString();
+        $attendances = $query->with(['task', 'allocations.task', 'allocations.jobType'])->paginate(25)->withQueryString();
         $projects    = Auth::user()->hasRole('chef_chantier')
             ? Auth::user()->managedProjects()->orderBy('name')->get()
             : Project::orderBy('name')->get();
@@ -63,7 +63,19 @@ class AttendanceController extends Controller
             $data['photo_path'] = $this->uploadAndProcessPhoto($request->file('photo'));
         }
 
-        Attendance::create($data);
+        $attendance = Attendance::create($data);
+
+        // Une tâche choisie à la saisie = toute la journée sur cette tâche (modifiable via « Répartir »).
+        if ($attendance->task_id && $attendance->canBeAllocated()) {
+            $attendance->allocations()->create([
+                'task_id'     => $attendance->task_id,
+                'job_type_id' => $attendance->employee?->defaultPosteId(),
+                'hours'       => $attendance->hours_worked,
+                'note'        => $attendance->task_note,
+                'created_by'  => Auth::id(),
+                'updated_by'  => Auth::id(),
+            ]);
+        }
 
         return redirect()->route('attendances.index')
             ->with('success', 'Pointage enregistré.');
@@ -105,8 +117,13 @@ class AttendanceController extends Controller
 
         $attendance->update($data);
 
-        return redirect()->route('attendances.index')
-            ->with('success', 'Pointage mis à jour.');
+        $redirect = redirect()->route('attendances.index')->with('success', 'Pointage mis à jour.');
+        $allocated = $attendance->allocatedHours();
+        if ($allocated > (float) $attendance->hours_worked + 0.001) {
+            $redirect->with('warning', "Les heures réparties sur les tâches ({$allocated} h) dépassent maintenant les heures de présence : corrigez la répartition de la journée.");
+        }
+
+        return $redirect;
     }
 
     public function destroy(Attendance $attendance)
@@ -119,30 +136,6 @@ class AttendanceController extends Controller
         $attendance->delete();
         return redirect()->route('attendances.index')
             ->with('success', 'Pointage supprimé.');
-    }
-
-    /**
-     * Endpoint étroit : modification de la seule tâche d'un pointage.
-     * Réservé au jour même — passé ce délai, seule l'édition complète
-     * (attendances.edit) permet de corriger un pointage historique, quel
-     * que soit le rôle (y compris admin/manager, par choix de design).
-     */
-    public function updateTask(Request $request, Attendance $attendance)
-    {
-        $this->authorize('attendances.view');
-        $this->authorizeProjectScope($attendance->project_id);
-        abort_unless($attendance->work_date->isToday(), 403, "Ce pointage ne peut plus être modifié : la journée est passée.");
-
-        $data = $request->validate([
-            'task_id'   => ['nullable', Rule::exists('tasks', 'id')->where(fn ($q) => $q->where('project_id', $attendance->project_id))],
-            'task_note' => ['nullable', 'string', 'max:255'],
-        ], [
-            'task_id.exists' => "Cette tâche n'appartient pas au chantier de ce pointage.",
-        ]);
-
-        $attendance->update($data);
-
-        return back()->with('success', 'Tâche mise à jour.');
     }
 
     public function recap(Request $request)

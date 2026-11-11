@@ -31,6 +31,7 @@ use App\Http\Controllers\EquipmentController;
 use App\Http\Controllers\WarehouseController;
 use App\Http\Controllers\StockMovementController;
 use App\Http\Controllers\PurchaseReceptionController;
+use App\Http\Controllers\AttendanceAllocationController;
 use App\Http\Controllers\SupplyRequestController;
 use App\Http\Controllers\NotificationController;
 use App\Http\Controllers\ReportController;
@@ -229,7 +230,8 @@ Route::middleware(['auth', 'tenant'])->group(function () {
     // ── Wave 8 : Pointage ────────────────────────────────────────────────────
     Route::get('attendances/recap', [AttendanceController::class, 'recap'])->name('attendances.recap');
     Route::get('attendances/recap/export', [AttendanceController::class, 'exportCsv'])->name('attendances.recap.export');
-    Route::patch('attendances/{attendance}/task', [AttendanceController::class, 'updateTask'])->name('attendances.task.update');
+    Route::get('attendances/{attendance}/allocations', [AttendanceAllocationController::class, 'edit'])->name('attendances.allocations.edit');
+    Route::put('attendances/{attendance}/allocations', [AttendanceAllocationController::class, 'update'])->name('attendances.allocations.update');
     Route::resource('attendances', AttendanceController::class)->except(['show']);
 
     // Paiements salariés

@@ -159,6 +159,17 @@
                             <div class="col-12 mt-4">
                                 <h6 class="text-muted border-bottom pb-1 mb-0"><i class="bi bi-list-task me-1"></i>3. Tâche réalisée</h6>
                             </div>
+                            @if(isset($attendance))
+                            <div class="col-12">
+                                <div class="alert alert-light border small mb-0">
+                                    <i class="bi bi-diagram-3 me-1"></i>
+                                    Les tâches de la journée se gèrent dans <strong>Répartir la journée</strong> (plusieurs tâches, poste exercé et heures).
+                                    @if($attendance->canBeAllocated())
+                                        <a href="{{ route('attendances.allocations.edit', $attendance) }}" class="fw-bold ms-1">Répartir la journée →</a>
+                                    @endif
+                                </div>
+                            </div>
+                            @else
                             <div class="col-md-6">
                                 <label class="form-label">Tâche</label>
                                 <select name="task_id" class="form-select @error('task_id') is-invalid @enderror"
@@ -181,6 +192,10 @@
                                        placeholder="Si la tâche n'est pas dans la liste, ou détail complémentaire" maxlength="255">
                                 @error('task_note')<div class="invalid-feedback">{{ $message }}</div>@enderror
                             </div>
+                            <div class="col-12">
+                                <div class="form-text small">Une seule tâche choisie ici = toute la journée sur cette tâche. Pour plusieurs tâches, utilisez ensuite <strong>Répartir</strong> dans la liste des pointages.</div>
+                            </div>
+                            @endif
 
                             <div class="col-12 mt-4">
                                 <h6 class="text-muted border-bottom pb-1 mb-0">4. Notes</h6>

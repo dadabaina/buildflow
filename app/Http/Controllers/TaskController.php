@@ -108,7 +108,8 @@ class TaskController extends Controller
         $this->authorizeProjectScope($task->project_id);
         $task->load(['project', 'employees', 'comments.user', 'createdBy', 'expenses.category', 'quoteItem']);
         $expenseTemplates = \App\Models\ExpenseTemplate::where('is_active', true)->orderBy('name')->get();
-        return view('tasks.show', compact('task', 'expenseTemplates'));
+        $labour = \App\Services\LabourCost::breakdown($task->id);
+        return view('tasks.show', compact('task', 'expenseTemplates', 'labour'));
     }
 
     public function edit(Task $task)

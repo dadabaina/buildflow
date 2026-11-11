@@ -13,6 +13,14 @@ class Attendance extends Model
     /** Pause déjeuner déduite par défaut quand aucune valeur n'est saisie. */
     const DEFAULT_BREAK_HOURS = 1.0;
 
+    /**
+     * Délai pendant lequel le chef de chantier peut répartir la journée :
+     * jusqu'à la fin du jour de travail + 48 h (soit le surlendemain à minuit).
+     * Passé ce délai, seuls les utilisateurs pouvant modifier les pointages
+     * (attendances.edit) corrigent encore la répartition.
+     */
+    const ALLOCATION_WINDOW_HOURS = 48;
+
     protected $fillable = [
         'company_id', 'project_id', 'employee_id', 'task_id', 'task_note', 'created_by',
         'checked_in_by', 'checked_out_by',
@@ -38,6 +46,37 @@ class Attendance extends Model
     public function createdBy()   { return $this->belongsTo(User::class, 'created_by'); }
     public function checkedInBy() { return $this->belongsTo(User::class, 'checked_in_by'); }
     public function checkedOutBy(){ return $this->belongsTo(User::class, 'checked_out_by'); }
+    public function allocations() { return $this->hasMany(AttendanceAllocation::class)->orderBy('id'); }
+
+    /** Date limite de répartition de la journée par le chef de chantier. */
+    public function allocationDeadline(): \Illuminate\Support\Carbon
+    {
+        return $this->work_date->copy()->endOfDay()->addHours(self::ALLOCATION_WINDOW_HOURS);
+    }
+
+    public function isAllocationWindowOpen(): bool
+    {
+        return now()->lessThanOrEqualTo($this->allocationDeadline());
+    }
+
+    /** Une journée se répartit si l'employé était présent et que ses heures sont connues. */
+    public function canBeAllocated(): bool
+    {
+        return $this->status === 'present' && (float) $this->hours_worked > 0;
+    }
+
+    public function allocatedHours(): float
+    {
+        return round((float) ($this->relationLoaded('allocations')
+            ? $this->allocations->sum('hours')
+            : $this->allocations()->sum('hours')), 2);
+    }
+
+    /** Heures de présence pas encore réparties sur une tâche (0 si tout est réparti). */
+    public function unallocatedHours(): float
+    {
+        return max(0, round((float) $this->hours_worked - $this->allocatedHours(), 2));
+    }
 
     public function getStatusLibelleAttribute(): string
     {

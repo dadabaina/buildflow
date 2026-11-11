@@ -131,6 +131,50 @@
             </div>
             @endif
 
+            <!-- Main-d'œuvre pointée -->
+            <div class="card border-0 shadow-sm mb-4">
+                <div class="card-header border-bottom bg-transparent py-3 d-flex justify-content-between align-items-center">
+                    <h6 class="mb-0 fw-bold"><i class="bx bx-hard-hat me-2"></i>Main-d'œuvre pointée</h6>
+                    @if($labour->isNotEmpty())
+                    <span class="small">
+                        <strong>{{ rtrim(rtrim(number_format($labour->sum('hours'), 2, ',', ''), '0'), ',') }} h</strong>
+                        · <strong>{{ number_format($labour->sum('cost'), 0, ',', ' ') }} MGA</strong>
+                    </span>
+                    @endif
+                </div>
+                <div class="card-body p-0">
+                    @if($labour->isEmpty())
+                        <p class="text-muted small p-4 mb-0">Aucune heure pointée sur cette tâche. Les heures viennent de « Répartir la journée » dans le pointage.</p>
+                    @else
+                    <div class="table-responsive">
+                        <table class="table table-sm align-middle mb-0">
+                            <thead class="bg-light">
+                                <tr>
+                                    <th class="ps-4">Employé</th>
+                                    <th>Poste exercé</th>
+                                    <th class="text-end">Jours</th>
+                                    <th class="text-end">Heures</th>
+                                    <th class="text-end pe-4">Coût estimé</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                @foreach($labour as $row)
+                                <tr>
+                                    <td class="ps-4">{{ $row['employee']->full_name }}</td>
+                                    <td class="small">{{ $row['poste']->name ?? '—' }}</td>
+                                    <td class="text-end small">{{ $row['days'] }}</td>
+                                    <td class="text-end">{{ rtrim(rtrim(number_format($row['hours'], 2, ',', ''), '0'), ',') }} h</td>
+                                    <td class="text-end pe-4 fw-bold">{{ number_format($row['cost'], 0, ',', ' ') }} MGA</td>
+                                </tr>
+                                @endforeach
+                            </tbody>
+                        </table>
+                    </div>
+                    <div class="small text-muted px-4 py-2 border-top">Coût indicatif (heures × tarif de l'employé sur le chantier). La paie réelle passe par les paiements salariés : ce montant n'est pas ajouté aux dépenses.</div>
+                    @endif
+                </div>
+            </div>
+
             <!-- Dépenses de la tâche -->
             <div class="card border-0 shadow-sm mb-4" id="tour-task-expenses">
                 <div class="card-header border-bottom bg-transparent py-3 d-flex justify-content-between align-items-center">

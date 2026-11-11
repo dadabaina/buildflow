@@ -197,6 +197,12 @@
                         <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
                     </div>
                     @endif
+                    @if(session('warning'))
+                    <div class="alert alert-warning alert-dismissible mb-4" role="alert">
+                        <i class="icon-base bx bx-error me-2"></i>{{ session('warning') }}
+                        <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+                    </div>
+                    @endif
 
                     {{ $slot }}
 
