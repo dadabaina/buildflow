@@ -26,6 +26,18 @@ class DashboardController extends Controller
             return $this->chefChantierDashboard();
         }
 
+        // Ce tableau de bord est financier : sans la permission prices.view (ex. magasinier),
+        // on renvoie vers une page sans montants.
+        if (! auth()->user()->can('prices.view')) {
+            if (auth()->user()->can('stock.view')) {
+                return redirect()->route('stock.dashboard');
+            }
+            if (auth()->user()->can('supply_requests.view')) {
+                return redirect()->route('supply-requests.index');
+            }
+            abort(403);
+        }
+
         $company = auth()->user()->company;
 
         // Projets par statut

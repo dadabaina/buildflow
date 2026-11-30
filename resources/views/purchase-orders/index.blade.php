@@ -59,7 +59,7 @@
                             <th>Fournisseur</th>
                             <th>Date commande</th>
                             <th>Livraison</th>
-                            <th class="text-end">Total TTC</th>
+                            @can('prices.view')<th class="text-end">Total TTC</th>@endcan
                             <th>Statut</th>
                             <th class="text-end">Actions</th>
                         </tr>
@@ -76,7 +76,7 @@
                                     {{ $po->delivery_date ? $po->delivery_date->format('d/m/Y') : '-' }}
                                     @if($late)<i class="bi bi-exclamation-triangle-fill"></i>@endif
                                 </td>
-                                <td class="text-end">{{ number_format($po->total_ttc, 2, ',', ' ') }} Ar</td>
+                                @can('prices.view')<td class="text-end">{{ number_format($po->total_ttc, 2, ',', ' ') }} Ar</td>@endcan
                                 <td><span class="badge {{ $po->status_badge_class }}">{{ $po->status_libelle }}</span></td>
                                 <td class="text-end">
                                     <div class="d-flex justify-content-end gap-2">
@@ -112,7 +112,7 @@
                                 </td>
                             </tr>
                         @empty
-                            <tr><td colspan="8" class="text-center text-muted py-4">Aucun bon de commande trouvé.</td></tr>
+                            <tr><td colspan="{{ auth()->user()->can('prices.view') ? 8 : 7 }}" class="text-center text-muted py-4">Aucun bon de commande trouvé.</td></tr>
                         @endforelse
                     </tbody>
                 </table>

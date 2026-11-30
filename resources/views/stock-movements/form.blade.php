@@ -10,7 +10,8 @@
             $m->id => [
                 'name' => $m->name, 
                 'unit' => $m->unit, 
-                'price' => $m->currentPrice()
+                // Prix non transmis au navigateur sans la permission prices.view (ex. magasinier)
+                'price' => auth()->user()->can('prices.view') ? $m->currentPrice() : null,
             ]
         ])->toJson();
     @endphp
@@ -118,11 +119,13 @@
                             </select>
                             <div class="form-text small">Correction d'inventaire (casse, perte, écart de comptage…).</div>
                         </div>
+                        @can('prices.view')
                         <div class="col-md-3">
                             <label class="form-label fw-semibold small">Prix unitaire (Ar)</label>
                             <input type="number" name="unit_cost" class="form-control" step="0.01" min="0"
                                    x-model="unitCost">
                         </div>
+                        @endcan
                         <div class="col-md-3">
                             <label class="form-label fw-semibold small">Référence</label>
                             <input type="text" name="reference" class="form-control"

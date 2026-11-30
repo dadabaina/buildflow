@@ -58,6 +58,7 @@
         </div>
     </div>
 
+    @can('prices.view')
     @if($purchaseOrder->status === 'brouillon' && (! $purchaseOrder->supplier_id || $purchaseOrder->items->contains(fn ($i) => (float) $i->unit_price <= 0)))
     <div class="alert alert-warning d-flex align-items-center mb-4">
         <i class="bx bx-error fs-4 me-2"></i>
@@ -70,8 +71,10 @@
         </div>
     </div>
     @endif
+    @endcan
 
     <!-- Stats Row -->
+    @can('prices.view')
     <div class="row g-4 mb-4">
         <div class="col-sm-6 col-xl-4">
             <div class="card border-0 shadow-sm">
@@ -119,6 +122,7 @@
             </div>
         </div>
     </div>
+    @endcan
 
     <div class="row g-4">
         <!-- Main Content: Order Items -->
@@ -137,8 +141,10 @@
                                     <th class="py-3 border-0 text-end">Qté</th>
                                     <th class="py-3 border-0 text-end">Reçu</th>
                                     <th class="py-3 border-0">Unité</th>
+                                    @can('prices.view')
                                     <th class="py-3 border-0 text-end">P.U HT</th>
                                     <th class="pe-4 py-3 border-0 text-end">Total HT</th>
+                                    @endcan
                                 </tr>
                             </thead>
                             <tbody>
@@ -158,14 +164,17 @@
                                             </span>
                                         </td>
                                         <td><span class="badge bg-label-secondary badge-sm">{{ $item->unit ?? '-' }}</span></td>
+                                        @can('prices.view')
                                         <td class="text-end text-muted text-amount">{{ number_format($item->unit_price, 0, ',', ' ') }}</td>
                                         <td class="pe-4 text-end fw-bold text-dark text-amount">{{ number_format($item->total, 0, ',', ' ') }} <small class="text-muted">Ar</small></td>
+                                        @endcan
                                     </tr>
                                 @endforeach
                             </tbody>
                         </table>
                     </div>
                 </div>
+                @can('prices.view')
                 <div class="card-footer bg-transparent py-4 border-top">
                     <div class="row justify-content-end">
                         <div class="col-md-8 col-lg-7 col-xl-6 pe-4">
@@ -185,6 +194,7 @@
                         </div>
                     </div>
                 </div>
+                @endcan
             </div>
 
             <!-- Receptions -->
@@ -358,7 +368,7 @@
             @if(in_array($purchaseOrder->status, ['livre', 'partiellement_livre']) && $purchaseOrder->expenses->isNotEmpty())
                 <div class="alert alert-success small mb-4">
                     <i class="bx bx-check-circle me-1"></i>{{ $purchaseOrder->expenses->count() }} dépense(s) déjà créée(s) depuis ce BC
-                    ({{ number_format($purchaseOrder->expenses->sum('total_amount'), 0, ',', ' ') }} Ar HT).
+                    @can('prices.view')({{ number_format($purchaseOrder->expenses->sum('total_amount'), 0, ',', ' ') }} Ar HT)@endcan.
                 </div>
             @endif
             @if(in_array($purchaseOrder->status, ['livre', 'partiellement_livre']) && $purchaseOrder->hasPendingExpense() && auth()->user()->can('expenses.create'))

@@ -93,6 +93,14 @@ class StockMovementController extends Controller
 
         $this->authorizeWarehouseScope((int) $validated['warehouse_id']);
 
+        // Sans la permission prices.view (ex. magasinier), le prix n'est ni affiché ni saisi :
+        // on valorise le mouvement au prix courant de l'article, comme le formulaire l'aurait pré-rempli.
+        if (! $request->user()->can('prices.view')) {
+            $validated['unit_cost'] = ! empty($validated['material_id'])
+                ? (Material::find($validated['material_id'])?->currentPrice() ?? 0)
+                : 0;
+        }
+
         // Ajustement : la quantité est stockée signée (voir StockMovement::BALANCE_SQL).
         if ($validated['type'] === 'ajustement' && ($validated['adjustment_direction'] ?? 'plus') === 'moins') {
             $validated['quantity'] = -1 * abs((float) $validated['quantity']);
@@ -167,19 +175,16 @@ class StockMovementController extends Controller
                              ->latest('movement_date')
                              ->get();
 
-        $rows   = [['Date', 'Type', 'Article', 'Unité', 'Quantité', 'PU', 'Total', 'Dépôt', 'Référence']];
+        $withPrices = $request->user()->can('prices.view');
+        $rows = [$withPrices
+            ? ['Date', 'Type', 'Article', 'Unité', 'Quantité', 'PU', 'Total', 'Dépôt', 'Référence']
+            : ['Date', 'Type', 'Article', 'Unité', 'Quantité', 'Dépôt', 'Référence']];
         foreach ($movements as $m) {
-            $rows[] = [
-                $m->movement_date->format('d/m/Y'),
-                $m->typeLabel(),
-                $m->item_name,
-                $m->unit,
-                $m->quantity,
-                $m->unit_cost,
-                $m->total,
-                $m->warehouse->name ?? '—',
-                $m->reference ?? '',
-            ];
+            $rows[] = array_merge(
+                [$m->movement_date->format('d/m/Y'), $m->typeLabel(), $m->item_name, $m->unit, $m->quantity],
+                $withPrices ? [$m->unit_cost, $m->total] : [],
+                [$m->warehouse->name ?? '—', $m->reference ?? ''],
+            );
         }
 
         $filename = 'stock-' . now()->format('Y-m-d') . '.csv';

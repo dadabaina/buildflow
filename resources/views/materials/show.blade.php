@@ -54,6 +54,7 @@
 
     <!-- Stats Row -->
     <div class="row g-4 mb-4">
+        @can('prices.view')
         <div class="col-sm-6 col-xl-4">
             <div class="card border-0 shadow-sm">
                 <div class="card-body">
@@ -87,6 +88,7 @@
                 </div>
             </div>
         </div>
+        @endcan
         <div class="col-sm-6 col-xl-4">
             <div class="card border-0 shadow-sm">
                 <div class="card-body">
@@ -105,7 +107,8 @@
     </div>
 
     <div class="row g-4">
-        <!-- Main Column: Price History -->
+        <!-- Main Column: Price History (masqué sans la permission prices.view, ex. magasinier) -->
+        @can('prices.view')
         <div class="col-lg-8">
             <div class="card border-0 shadow-sm mb-4">
                 <div class="card-header border-bottom bg-transparent py-3 d-flex justify-content-between align-items-center">
@@ -202,8 +205,10 @@
             </div>
         </div>
 
+        @endcan
+
         <!-- Sidebar -->
-        <div class="col-lg-4">
+        <div class="{{ auth()->user()->can('prices.view') ? 'col-lg-4' : 'col-lg-8' }}">
             <!-- Details -->
             <div class="card border-0 shadow-sm mb-4">
                 <div class="card-header border-bottom bg-transparent py-3">
@@ -272,7 +277,7 @@
             </div>
 
             <!-- Pricing Alert -->
-            @if($material->prices->count() > 0 && $material->prices->first()->effective_date->diffInMonths(now()) > 6)
+            @if(auth()->user()->can('prices.view') && $material->prices->count() > 0 && $material->prices->first()->effective_date->diffInMonths(now()) > 6)
                 <div class="card border-0 shadow-sm bg-label-warning">
                     <div class="card-body p-4">
                         <div class="d-flex align-items-center gap-2 mb-2">

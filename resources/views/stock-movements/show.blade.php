@@ -33,11 +33,13 @@
                     <dt class="col-5 text-muted">Quantité</dt>
                     <dd class="col-7 fw-bold">{{ $movement->quantity }} {{ $movement->unit }}</dd>
 
+                    @can('prices.view')
                     <dt class="col-5 text-muted">Coût unitaire</dt>
                     <dd class="col-7">{{ number_format($movement->unit_cost ?? 0, 0, ',', ' ') }} Ar</dd>
 
                     <dt class="col-5 text-muted">Total</dt>
                     <dd class="col-7 fw-bold text-primary">{{ number_format($movement->total, 0, ',', ' ') }} Ar</dd>
+                    @endcan
 
                     <dt class="col-5 text-muted">Dépôt</dt>
                     <dd class="col-7">{{ $movement->warehouse->name ?? '—' }}</dd>

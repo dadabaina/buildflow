@@ -78,7 +78,7 @@ class MaterialController extends Controller
         ]);
 
         // Créer le prix initial si fourni
-        if (!empty($data['unit_price'])) {
+        if (!empty($data['unit_price']) && $request->user()->can('prices.view')) {
             MaterialPrice::create([
                 'material_id'    => $material->id,
                 'company_id'     => currentCompany()->id,
@@ -146,6 +146,8 @@ class MaterialController extends Controller
 
     public function storePrice(Request $request, Material $material)
     {
+        $this->authorize('prices.view');
+        $this->authorize('materials.edit');
         $this->authorizeCompany($material);
 
         $data = $request->validate([
@@ -167,6 +169,8 @@ class MaterialController extends Controller
 
     public function destroyPrice(Material $material, MaterialPrice $price)
     {
+        $this->authorize('prices.view');
+        $this->authorize('materials.edit');
         $this->authorizeCompany($material);
         abort_unless($price->material_id === $material->id, 404);
         $price->delete();
@@ -176,8 +180,9 @@ class MaterialController extends Controller
 
     // ── Export CSV ────────────────────────────────────────────────────────────
 
-    public function exportCsv()
+    public function exportCsv(Request $request)
     {
+        $withPrices = $request->user()->can('prices.view');
         $materials = Material::with(['category', 'prices' => fn($q) => $q->orderByDesc('effective_date')->limit(1)])
             ->where('company_id', currentCompany()->id)
             ->orderBy('name')
@@ -189,21 +194,22 @@ class MaterialController extends Controller
             'Content-Disposition' => 'attachment; filename="' . $filename . '"',
         ];
 
-        $callback = function () use ($materials) {
+        $callback = function () use ($materials, $withPrices) {
             $handle = fopen('php://output', 'w');
             // UTF-8 BOM
             fputs($handle, "\xEF\xBB\xBF");
-            fputcsv($handle, ['Référence', 'Désignation', 'Catégorie', 'Unité', 'Prix actuel HT', 'Date prix', 'Actif'], ';');
+            fputcsv($handle, $withPrices
+                ? ['Référence', 'Désignation', 'Catégorie', 'Unité', 'Prix actuel HT', 'Date prix', 'Actif']
+                : ['Référence', 'Désignation', 'Catégorie', 'Unité', 'Actif'], ';');
             foreach ($materials as $mat) {
-                fputcsv($handle, [
-                    $mat->reference,
-                    $mat->name,
-                    $mat->category->name ?? '',
-                    $mat->unit,
-                    $mat->prices->first()?->unit_price ?? '',
-                    $mat->prices->first() ? $mat->prices->first()->effective_date->format('d/m/Y') : '',
-                    $mat->is_active ? 'Oui' : 'Non',
-                ], ';');
+                fputcsv($handle, array_merge(
+                    [$mat->reference, $mat->name, $mat->category->name ?? '', $mat->unit],
+                    $withPrices ? [
+                        $mat->prices->first()?->unit_price ?? '',
+                        $mat->prices->first() ? $mat->prices->first()->effective_date->format('d/m/Y') : '',
+                    ] : [],
+                    [$mat->is_active ? 'Oui' : 'Non'],
+                ), ';');
             }
             fclose($handle);
         };

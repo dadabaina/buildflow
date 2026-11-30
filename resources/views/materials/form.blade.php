@@ -67,7 +67,7 @@
                                 <textarea name="description" class="form-control" rows="2">{{ old('description', $material->description ?? '') }}</textarea>
                             </div>
 
-                            @unless(isset($material))
+                            @if(! isset($material) && auth()->user()->can('prices.view'))
                             <div class="col-12">
                                 <hr class="my-1">
                                 <p class="text-muted small mb-2">Prix initial (optionnel)</p>
@@ -82,7 +82,7 @@
                                 <input type="text" name="region_id" class="form-control d-none">
                                 <p class="form-text text-muted">Laisser vide = prix général</p>
                             </div>
-                            @endunless
+                            @endif
                         </div>
 
                         <hr>

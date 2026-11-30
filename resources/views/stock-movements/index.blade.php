@@ -62,8 +62,10 @@
                         <th>Article</th>
                         <th>Unité</th>
                         <th class="text-end">Qté</th>
+                        @can('prices.view')
                         <th class="text-end">PU (Ar)</th>
                         <th class="text-end">Total (Ar)</th>
+                        @endcan
                         <th>Dépôt</th>
                         <th>Chantier</th>
                         <th class="text-end">Actions</th>
@@ -79,8 +81,10 @@
                         <td class="fw-semibold">{{ $m->item_name }}</td>
                         <td class="text-muted">{{ $m->unit }}</td>
                         <td class="text-end">{{ number_format($m->quantity, 3, ',', ' ') }}</td>
+                        @can('prices.view')
                         <td class="text-end">{{ $m->unit_cost > 0 ? number_format($m->unit_cost, 0, ',', ' ') : '—' }}</td>
                         <td class="text-end">{{ $m->total > 0 ? number_format($m->total, 0, ',', ' ') : '—' }}</td>
+                        @endcan
                         <td class="text-muted small">{{ $m->warehouse->name ?? '—' }}</td>
                         <td class="text-muted small">{{ $m->project->name ?? '—' }}</td>
                         <td class="text-end">
@@ -95,7 +99,7 @@
                     </tr>
                     @empty
                     <tr>
-                        <td colspan="10" class="text-center text-muted py-5">
+                        <td colspan="{{ auth()->user()->can('prices.view') ? 10 : 8 }}" class="text-center text-muted py-5">
                             <i class="bi bi-arrow-left-right display-6 d-block mb-2 opacity-25"></i>
                             Aucun mouvement enregistré.
                         </td>

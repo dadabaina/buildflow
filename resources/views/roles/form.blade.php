@@ -42,7 +42,7 @@
                         @foreach($permissions as $module => $modulePermissions)
                         <div class="mb-4">
                             <h6 class="text-primary fw-bold text-uppercase small mb-3 border-bottom pb-2">
-                                <i class="bi bi-folder2-open me-2"></i> Module : {{ ucfirst($module) }}
+                                <i class="bi bi-folder2-open me-2"></i> Module : {{ ['prices' => 'Prix et montants'][$module] ?? ucfirst($module) }}
                             </h6>
                             <div class="row g-3">
                                 @foreach($modulePermissions as $permission)

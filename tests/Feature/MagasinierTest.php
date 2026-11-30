@@ -3,6 +3,10 @@
 namespace Tests\Feature;
 
 use App\Models\Company;
+use App\Models\Material;
+use App\Models\MaterialPrice;
+use App\Models\Project;
+use App\Models\PurchaseOrder;
 use App\Models\StockMovement;
 use App\Models\User;
 use App\Models\Warehouse;
@@ -150,5 +154,70 @@ class MagasinierTest extends RecetteTestCase
             'name' => 'Rabe', 'email' => 'rabe@test.local', 'role' => 'operateur',
         ])->assertRedirect(route('users.index'));
         $this->assertSame(0, $user->managedWarehouses()->count());
+    }
+
+    public function test_magasinier_ne_voit_aucun_prix(): void
+    {
+        [$company, , $mine] = $this->setUpMagasinier();
+        $material = Material::create(['company_id' => $company->id, 'name' => 'Ciment Prix', 'unit' => 'sac', 'is_active' => true]);
+        MaterialPrice::create(['company_id' => $company->id, 'material_id' => $material->id,
+            'unit_price' => 32987, 'effective_date' => now()->toDateString()]);
+        $mv = StockMovement::create([
+            'company_id' => $company->id, 'warehouse_id' => $mine->id, 'material_id' => $material->id,
+            'item_name' => 'Ciment Prix', 'unit' => 'sac', 'type' => 'entree', 'quantity' => 2, 'unit_cost' => 41753,
+            'movement_date' => now()->toDateString(), 'created_by' => auth()->id(),
+        ]);
+        $project = Project::create(['company_id' => $company->id, 'client_id' => $this->makeClient($company)->id, 'name' => 'Chantier Prix']);
+        $po = PurchaseOrder::create([
+            'company_id' => $company->id, 'project_id' => $project->id, 'warehouse_id' => $mine->id,
+            'created_by' => auth()->id(), 'order_date' => now()->toDateString(), 'tva_rate' => 20, 'status' => 'valide',
+        ]);
+        $po->items()->create(['material_id' => $material->id, 'description' => 'Ciment Prix', 'quantity' => 3, 'unit' => 'sac', 'unit_price' => 52619]);
+        $po->update(['total_ht' => 157857, 'total_ttc' => 189428.4]);
+
+        $this->get(route('dashboard'))->assertRedirect(route('stock.dashboard'));
+        $this->get(route('materials.index'))->assertOk()->assertSee('Ciment Prix')->assertDontSee('32 987');
+        $this->get(route('materials.show', $material))->assertOk()->assertDontSee('32 987');
+        $this->get(route('stock-movements.index'))->assertOk()->assertSee('Ciment Prix')->assertDontSee('41 753')->assertDontSee('83 506');
+        $this->get(route('stock-movements.show', $mv))->assertOk()->assertDontSee('41 753');
+        $this->get(route('stock-movements.create'))->assertOk()->assertDontSee('32987')->assertDontSee('unit_cost');
+        $this->get(route('purchase-orders.index'))->assertOk()->assertDontSee('189 428');
+        $this->get(route('purchase-orders.show', $po))->assertOk()->assertSee('Ciment Prix')
+            ->assertDontSee('52 619')->assertDontSee('157 857')->assertDontSee('189 428');
+
+        $this->assertStringNotContainsString('41753', $this->get(route('stock.export'))->getContent());
+        $this->assertStringNotContainsString('32987', $this->get(route('materials.export'))->streamedContent());
+
+        $this->post(route('materials.prices.store', $material), ['unit_price' => 1, 'effective_date' => now()->toDateString()])
+            ->assertForbidden();
+    }
+
+    public function test_mouvement_saisi_par_le_magasinier_valorise_au_prix_courant(): void
+    {
+        [$company, , $mine] = $this->setUpMagasinier();
+        $material = Material::create(['company_id' => $company->id, 'name' => 'Fer 10', 'unit' => 'barre', 'is_active' => true]);
+        MaterialPrice::create(['company_id' => $company->id, 'material_id' => $material->id,
+            'unit_price' => 25000, 'effective_date' => now()->toDateString()]);
+
+        // Un prix envoyé malgré tout par le magasinier est ignoré
+        $this->post(route('stock-movements.store'), [
+            'warehouse_id' => $mine->id, 'material_id' => $material->id, 'item_name' => 'Fer 10', 'unit' => 'barre',
+            'type' => 'entree', 'quantity' => 4, 'unit_cost' => 1, 'movement_date' => now()->toDateString(),
+        ])->assertRedirect();
+
+        $this->assertEquals(25000, (float) StockMovement::where('material_id', $material->id)->value('unit_cost'));
+    }
+
+    public function test_admin_voit_toujours_les_prix(): void
+    {
+        $company = $this->makeCompany();
+        $this->actingAsCompanyUser($company, 'admin');
+        $material = Material::create(['company_id' => $company->id, 'name' => 'Ciment Admin', 'unit' => 'sac', 'is_active' => true]);
+        MaterialPrice::create(['company_id' => $company->id, 'material_id' => $material->id,
+            'unit_price' => 32987, 'effective_date' => now()->toDateString()]);
+
+        $this->get(route('materials.index'))->assertOk()->assertSee('32 987');
+        $this->get(route('materials.show', $material))->assertOk()->assertSee('32 987');
+        $this->get(route('dashboard'))->assertOk();
     }
 }

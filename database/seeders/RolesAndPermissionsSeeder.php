@@ -65,6 +65,8 @@ class RolesAndPermissionsSeeder extends Seeder
             'stock.view', 'stock.create', 'stock.delete',
             // Rapports
             'reports.view',
+            // Prix et montants (tous les rôles sauf le magasinier)
+            'prices.view',
             // Paramètres
             'settings.view', 'settings.edit',
             // Utilisateurs
@@ -115,6 +117,7 @@ class RolesAndPermissionsSeeder extends Seeder
             'warehouses.view', 'warehouses.create',
             'stock.view', 'stock.create',
             'reports.view',
+            'prices.view',
         ]);
 
         // Comptable : focus finances
@@ -128,6 +131,7 @@ class RolesAndPermissionsSeeder extends Seeder
             'payments.view', 'payments.create',
             'salary_payments.view', 'salary_payments.create', 'salary_payments.delete',
             'reports.view',
+            'prices.view',
         ]);
 
         // Opérateur : saisie terrain
@@ -136,6 +140,7 @@ class RolesAndPermissionsSeeder extends Seeder
             'projects.view',
             'expenses.view', 'expenses.create',
             'expense_templates.view',
+            'prices.view',
         ]);
 
         // Chef de chantier : gère le(s) chantier(s) qui lui sont assignés (voir App\Http\Controllers\Controller::authorizeProjectScope)
@@ -149,9 +154,10 @@ class RolesAndPermissionsSeeder extends Seeder
             'salary_payments.view',
             'documents.view', 'documents.create',
             'supply_requests.view', 'supply_requests.create',
+            'prices.view',
         ]);
 
-        // Magasinier : gère le stock du/des dépôt(s) qui lui sont assignés (voir App\Http\Controllers\Controller::authorizeWarehouseScope)
+        // Magasinier (sans prices.view : ne voit aucun prix) : gère le stock du/des dépôt(s) qui lui sont assignés (voir App\Http\Controllers\Controller::authorizeWarehouseScope)
         $storekeeper = Role::firstOrCreate(['name' => 'magasinier', 'guard_name' => 'web']);
         $storekeeper->syncPermissions([
             'warehouses.view',

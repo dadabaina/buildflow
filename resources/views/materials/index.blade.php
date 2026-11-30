@@ -150,7 +150,9 @@
                             <th class="py-3 border-0 small text-uppercase text-muted">Catégorie</th>
                             <th class="py-3 border-0 small text-uppercase text-muted text-center">Unité</th>
                             <th class="py-3 border-0 small text-uppercase text-muted text-center">Stock Actuel</th>
+                            @can('prices.view')
                             <th class="py-3 border-0 small text-uppercase text-muted text-end">Prix moyen HT</th>
+                            @endcan
                             <th class="py-3 border-0 small text-uppercase text-muted text-center">Statut</th>
                             <th class="pe-4 py-3 border-0 small text-uppercase text-muted text-end">Actions</th>
                         </tr>
@@ -188,6 +190,7 @@
                                     @endif
                                 </div>
                             </td>
+                            @can('prices.view')
                             <td class="text-end fw-bold text-dark">
                                 @php $price = $mat->currentPrice(); @endphp
                                 @if($price !== null)
@@ -196,6 +199,7 @@
                                     <span class="text-warning small italic">Non coté</span>
                                 @endif
                             </td>
+                            @endcan
                             <td class="text-center">
                                 <span class="badge {{ $mat->is_active ? 'bg-label-success' : 'bg-label-secondary' }} badge-xs rounded-pill">
                                     {{ $mat->is_active ? 'Actif' : 'Inactif' }}
@@ -222,7 +226,7 @@
                         </tr>
                         @empty
                         <tr>
-                            <td colspan="6" class="text-center py-5">
+                            <td colspan="{{ auth()->user()->can('prices.view') ? 7 : 6 }}" class="text-center py-5">
                                 <div class="text-muted opacity-25 mb-3"><i class="bx bx-package fs-1" style="font-size: 5rem !important;"></i></div>
                                 <h6 class="text-muted">Aucun matériau trouvé.</h6>
                                 <p class="small text-muted">Ajustez vos filtres ou <a href="{{ route('materials.create') }}">ajoutez une nouvelle ressource</a>.</p>
